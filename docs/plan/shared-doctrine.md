@@ -405,6 +405,34 @@ nix run .#sync-doctrine --override-input doctrine git+file://<path of the checko
   of one checkout, `doctrine.local.<input>`, that the gate reads and
   names in its first line. Without the setting, the gate uses the pin.
 
+### Two repositories in the sandbox
+
+The sandbox binds one checkout for a session and nothing else. A
+session in a project cannot see the checkout of a shared repository.
+The remote is where the two meet, which is what the pin needs anyway.
+
+- **One session.** The agent clones the shared repository from its
+  remote into its home directory in the sandbox. It makes the change
+  on a branch there, runs the gate of that repository, and pushes the
+  branch. Then it pins the branch in the project and syncs. The clone
+  ends with the session, and the pushed branch stays.
+- **Two sessions.** One session works in a worktree of the shared
+  repository and pushes a branch. The other works in the project and
+  pins the branch. The owner carries the name of the branch between
+  them.
+
+The project gives the sandbox two things for this: the host of the
+remote among the allowed hosts, and a write token for the shared
+repository. Without the write token a session prepares the change and
+cannot push it.
+
+The `update-doctrine` skill holds both parts: the clone, and the pin
+of a pushed branch.
+
+Decided: the sandbox does not learn to bind a second checkout. The
+sandbox protects the git files of one checkout, and a second
+read-write bind weakens that.
+
 ### The shared repositories use each other
 
 Each shared repository can use the other two for its own development,
@@ -562,6 +590,8 @@ floor and the CRAP baseline of that project moved to the plan of the
 - The hook in a live session. It refuses and passes the commands of
   its test. No session has started with the settings in place.
 - `gate.devShell` against a real dev shell.
+- A change to a shared repository from a session in the sandbox. No
+  agent session ran in the sandbox yet.
 - Whether a Claude Code plugin can ship path-scoped rules. The plan
   assumes it cannot; if it can, the plugin comparison changes but the
   gitlint and check arguments stand.
