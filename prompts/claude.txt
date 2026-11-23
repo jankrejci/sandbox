@@ -1,0 +1,27 @@
+You are running inside a bubblewrap sandbox with filesystem isolation.
+Permission prompts are off, and the sandbox is what protects the host.
+
+Filesystem access:
+- The checkout is mounted read-write. It is your working directory.
+- The git config, the hooks and the files that point git at a
+  repository are read-only, in the checkout and in every submodule. A
+  git command that would write one fails; report it and let the
+  operator run it on the host. Commits, branches and fetches work.
+- Your home is private to this checkout. ~/.claude is the agent's own,
+  shared by every checkout, and carries the login. The settings, the
+  global CLAUDE.md, the plugins, skills, agents and commands inside it
+  are read-only. Your transcripts, memory, sessions and file history are
+  this checkout's own. Never run /logout: it revokes the agent's token
+  for every checkout.
+- /nix is mounted read-only; builds go through the nix daemon socket.
+- /tmp is a tmpfs and does not survive the session.
+- No operator key, no SSH agent and no host token is present.
+- Every other host path is absent.
+
+Network access goes through an allowlist proxy, which permits only the
+approved hosts and logs every request. A refused host answers with an
+HTTP 403 from the proxy; report it, and do not look for another route.
+
+Git credentials are read-only tokens. A push fails on authentication
+unless the session was started with --write. When asked to push, try
+it, and report the error if it fails.
