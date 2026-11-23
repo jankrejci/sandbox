@@ -26,7 +26,7 @@ is not pushed.
 | A first project that consumes the doctrine | Not started. |
 | The findings of the second review | Fixed. |
 | The local override, the gate as a fact, the removal check | Planned. See "Three repositories". |
-| The `checks` repository | Created and empty. See "Three repositories". |
+| The `checks` repository | It holds `mkChecks`, and this repository uses it. Coverage is not started. |
 
 ## Written from scratch
 
@@ -214,9 +214,9 @@ path in the nix store.
 - **`doctrine-setup` check**: fails on a missing fact, on a fact
   with no value, and on settings that do not run a synced hook.
 
-This repository also has checks of its own. `python` formats, lints
-and type-checks each Python file. `shellcheck` lints each shell file.
-`nixfmt` holds the format of each nix file. The tests are in
+This repository also has checks of its own. `treefmt` runs `nixfmt`,
+`shellcheck` and `ruff` on each file, and comes from the `checks`
+repository. `mypy` type-checks each Python file. The tests are in
 `tests/default.nix`: `gate` runs the gate against a stand-in for nix,
 and `hook` runs the hook on commands.
 
@@ -295,7 +295,7 @@ each one as a flake input.
 |---|---|---|
 | `sandbox` | The sandbox that runs the agent. | Exists. |
 | doctrine, this one | Skills, rules, the sync, the commit lint, the gate and its hook. | Exists. |
-| `checks` | Coverage, the CRAP score, formatters and linters. | Created and empty. |
+| `checks` | Coverage, the CRAP score, formatters and linters. | Formatters and linters exist. |
 
 Each one has the shape of `mkDoctrine`: one function that takes `pkgs`
 and returns `apps` and `checks`.
@@ -317,33 +317,20 @@ these repositories, and the owner accepts that.
 ### The `checks` repository
 
 The repository declares a framework and names no language tool. Each
-project adds its own rows.
+project adds its own tools and its own rows. Its plan is in that
+repository, in `docs/plan/checks.md`, with the coverage and CRAP work
+that this file held before.
 
-- **Coverage and CRAP.** The CRAP score of a function rises with its
-  complexity and with its lines that no test runs. The framework holds
-  the format of a committed baseline, the comparison that fails on a
-  higher score, and the app that writes the baselines again. A project
-  adds one row for each group of tests. A row names the command that
-  gives the scores. A Rust project uses `cargo-crap` there.
-- **Formatters and linters.** `treefmt-nix` is the framework. A
-  project declares its tools once and gets `nix fmt` and a check. The
-  `checks` repository adds a short wrapper at most.
-- **The gate.** Each result is a flake check. The gate builds a check
-  of a project with no change, so the `checks` repository and the gate
-  share no code.
-
-The tools differ between the languages:
-
-| Language | Coverage | Complexity | CRAP |
-|---|---|---|---|
-| Rust | `cargo-crap` | `cargo-crap` | Yes. |
-| Python | `coverage.py` | `radon` or `lizard` | Yes, with a script of the project. |
-| Bash | `kcov` | No dependable tool found. | No. A floor of covered lines only. |
-| Nix | No tool found. | No tool found. | No. |
-
-This repository lints Python with `ruff` and `mypy` and shell with
-`shellcheck`. It has no linter for nix. `statix` and `deadnix` are
-candidates.
+- `mkChecks` exists. A project gives its formatters and linters as a
+  `treefmt-nix` module and gets `nix fmt` and the check `treefmt`.
+- This repository is the first user. Its `flake.nix` names `nixfmt`,
+  `shellcheck` and `ruff` there. `mypy` stays a plain check, because
+  it reads whole programs.
+- `lib.mkDoctrine` does not use the `checks` input. A project that
+  takes the doctrine needs no such input.
+- Each result is a flake check. The gate builds a check of a project
+  with no change, so the `checks` repository and the gate share no
+  code.
 
 ### A layer, not a base
 
@@ -460,11 +447,13 @@ Each step is one branch-sized change that leaves the gate green.
 9. **The local override.** Not started. `gate` and `sync-doctrine`
    read `doctrine.override.<input>` from the git config.
 10. **The gate as a fact, and the removal check.** Not started.
-11. **The `checks` repository.** Created and empty. The formatters and
-    linters come first, then coverage and CRAP.
+11. **The `checks` repository.** In part. The formatters and linters
+    are done, and this repository uses them. Coverage and CRAP follow
+    the plan of that repository.
 
-Do step 8 before step 11. The first project that consumes the doctrine
-tests the design, and each new feature can break every project.
+Do step 8 before the coverage work. The first project that consumes
+the doctrine tests the design, and each new feature can break every
+project.
 
 Two steps were added to the first plan and are done:
 
@@ -506,13 +495,14 @@ Decisions that wait for the owner:
 2. **History.** The branch has commits that replace earlier ones: the
    first gate, then its rebuild, then the scripts brought to the
    rules. Run `/branch-cleanup` before the merge.
-4. **The row of the `checks` framework.** A row gives finished CRAP
-   scores, or it gives coverage and complexity apart and the framework
-   computes the score. The first is the smaller framework and is what
-   `cargo-crap` gives.
-5. **`treefmt-nix`.** It is one more input in each project. The other
-   way is a short helper of our own, which gives less.
-6. **The first project.** A small project shows the friction soonest.
+3. **The `checks` input.** The flake names the branch `jkr/init` of
+   the `checks` repository, because its `main` is empty. Name the
+   repository alone after that branch is merged.
+4. **The first project.** A small project shows the friction soonest.
+5. **The settings entry.** The entry of the hook names the Python
+   interpreter by its store path, which changes with `nixpkgs`. The
+   setup check then fails and prints the new command. Decide if the
+   sync writes the new command itself.
 
 Findings of the first review that are not fixed:
 
@@ -527,19 +517,16 @@ Findings of the first review that are not fixed:
    the interpreter of the hook for that reason.
 
 Work from one consuming project that can be adopted. Each item is a
-check, and the gate builds a check of a project with no change. Items
-1 and 2 go to the `checks` repository. Items 3 and 4 stay here:
+check, and the gate builds a check of a project with no change:
 
-1. A check that holds the line coverage of each test row above a
-   floor that only moves up.
-2. A check that fails when the score of complexity and missing
-   coverage of a function rises above a committed baseline.
-3. A check that the crates of a cargo workspace depend only on lower
+1. A check that the crates of a cargo workspace depend only on lower
    layers.
-4. Rules for Rust dependencies: no publish, a licence allow list, a
+2. Rules for Rust dependencies: no publish, a licence allow list, a
    reason beside each exception.
 
-Items 3 and 4 need the `rust` set, and a set that can add checks.
+These need the `rust` set, and a set that can add checks. The coverage
+floor and the CRAP baseline of that project moved to the plan of the
+`checks` repository.
 
 ## Not in scope
 
