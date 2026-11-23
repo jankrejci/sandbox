@@ -1,5 +1,6 @@
 9ffb0489933eabd66b58d331d0c24dabeb7afc7d546106ea32517a6b53565bae  .claude/hooks/gate_invocation.py
 08dee629f1e5bc46282a9324811a8d4165271b165be582f6981a110e0a4370e4  .claude/skills/commit/SKILL.md
+7efc9ae1d1850b5c02c38c4e7c5ddd6dc7a0f367233e09b61dc7498c32b26e86  .claude/skills/fix-review/SKILL.md
 3758020a835f637d1a999db5d0eb6f78bc42f1e37b0e898b5f4bded51f1c1339  .claude/skills/review-branch/SKILL.md
 d2ca729dd91922b7432916d19ed0bed37ff205bf6bbef8f2d6592f024a2b5106  .gitlint
 f837afc928b65d4e728c2f57655eb8d629e0b8bd3b545d9c1cb16cbb9154eaea  .gitlint-rules/body_rules.py
