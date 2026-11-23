@@ -1,4 +1,5 @@
 9ffb0489933eabd66b58d331d0c24dabeb7afc7d546106ea32517a6b53565bae  .claude/hooks/gate_invocation.py
+9c0f93be115f0586d7fdedd641be11b47d124ccc69b48848901b9fd42ba000fb  .claude/rules/doctrine.md
 e12463d51296053a0bb94f363419321357340a77d319390c703110a261ea112d  .claude/rules/prose.md
 8fd81db3cf92286f6ea26a3e5a55d85d3df100849d33da92cbda21400ac6e965  .claude/skills/branch-cleanup/SKILL.md
 7b945077f0a40d17a67a012d721d87844d5b96b00fd28b692351c326e4dcccd4  .claude/skills/branch-cleanup/reference/rebase-ops.md
