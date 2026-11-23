@@ -19,6 +19,13 @@
         self.lib.mkDoctrine {
           inherit pkgs;
           root = ./.;
+          sets = {
+            comments.paths = [
+              "**/*.nix"
+              "**/*.sh"
+              "**/*.py"
+            ];
+          };
         };
     in
     {
