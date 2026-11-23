@@ -6,5 +6,5 @@ everywhere. Keep each fact on its own line in the form below.
 
 - Review base: `origin/main`
 - Git absorb: `git absorb`
-- Title prefixes: `docs`, `examples`, `flake`, `gitlint`, `lib`, `rules`, `skills`, `templates`, `tests`
+- Title prefixes: `ci`, `docs`, `examples`, `flake`, `gitlint`, `lib`, `rules`, `skills`, `templates`, `tests`
 - Architecture docs: none
