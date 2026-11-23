@@ -1,0 +1,32 @@
+{
+  description = "Shared agent doctrine: workflow skills, rules, gitlint and checks a project syncs into its own checkout";
+
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+  outputs =
+    { self, nixpkgs }:
+    let
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+    in
+    {
+      # `nix fmt` entry point, matching the nixfmt check.
+      formatter = forAllSystems (pkgs: pkgs.nixfmt-tree);
+
+      checks = forAllSystems (pkgs: {
+        nixfmt = pkgs.runCommand "nixfmt-check" { nativeBuildInputs = [ pkgs.nixfmt ]; } ''
+          find ${self} -name '*.nix' -print0 | xargs -0 nixfmt --check
+          touch $out
+        '';
+
+        shellcheck = pkgs.runCommand "shellcheck-check" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
+          cd ${self}
+          find . -name '*.sh' -print0 | xargs -0 shellcheck --external-sources
+          touch $out
+        '';
+      });
+    };
+}
