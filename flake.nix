@@ -32,6 +32,13 @@
         # which also knows the options the wrapper sets.
         gitlint-app = import ./lib/gitlint.nix { inherit pkgs; };
 
+        instruction-checks =
+          pkgs.runCommand "instruction-checks-test" { nativeBuildInputs = [ pkgs.python3 ]; }
+            ''
+              bash ${./tests}/checks/run.sh ${./lib} ${./tests/checks}
+              touch $out
+            '';
+
         gitlint-rules =
           pkgs.runCommand "gitlint-rules-check"
             {
