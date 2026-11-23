@@ -2,6 +2,7 @@
 67b834e93a4b61544a853f954de5e637a63199c40a4a822746d0b60423d66b79  .claude/rules/comments.md
 9c0f93be115f0586d7fdedd641be11b47d124ccc69b48848901b9fd42ba000fb  .claude/rules/doctrine.md
 e12463d51296053a0bb94f363419321357340a77d319390c703110a261ea112d  .claude/rules/prose.md
+ec1d71d5ef9f554640cc8644ae9a1189e6ea203c23441d62e3c7745ec9becb1f  .claude/rules/python.md
 5914183bd09def1dcca48d466e15557bfbe4538082e5bb20e06ad4940bab2595  .claude/rules/shell.md
 8fd81db3cf92286f6ea26a3e5a55d85d3df100849d33da92cbda21400ac6e965  .claude/skills/branch-cleanup/SKILL.md
 7b945077f0a40d17a67a012d721d87844d5b96b00fd28b692351c326e4dcccd4  .claude/skills/branch-cleanup/reference/rebase-ops.md
