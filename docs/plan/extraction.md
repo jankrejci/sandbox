@@ -1,46 +1,45 @@
-# Plan: extract the agent sandbox into this repository
+# Plan: the agent sandbox as its own repository
 
-This repository will hold the bubblewrap sandbox that runs a coding
-agent with its permission prompts off, as a flake any project can
-import. The code exists today inside one project and is wired to it.
-This plan is the work to lift it out, cut the project-specific parts
-into parameters, and consume it from a first project.
+This repository holds the bubblewrap sandbox that runs a coding agent
+with its permission prompts off, as a flake any project can import. The
+sandbox exists today inside one project and is wired to it. This plan is
+the work to write it again here, with the project-specific parts as
+parameters, and to consume it from a first project.
 
 Delete this file when the work lands.
 
-## Source
+## Decisions
 
-- Tree: `~/projects/avalon-main/thermal-fixes`, commit `d458e61c`
-  (`origin/master` on 2026-11-23).
-- Code: `nix/agent/` (about 3,400 lines), wired in `nix/apps.nix`
-  lines 383 to 430 and gated in `nix/checks.nix` (`agent-egress`,
-  `agent-hardening`, `claude-settings`).
+- **Clean rewrite, not a copy.** The original is the author's own work
+  and is read as the reference, and no file is copied. The new code is
+  written against the guarantees below and is parameterised from the
+  first commit, so there is no verbatim baseline and no rename step.
+- **Licence.** Still open. Nothing is pushed to a public remote before
+  `README.md` records the answer and the licence file is added.
+- **The skills flake comes first.** `~/projects/skills` holds the shared
+  commit, review and gitlint doctrine. This repository imports it as a
+  flake input and syncs it into `.claude/` once `lib.mkDoctrine` exists
+  there. Until then the commit skill, the project facts and the gitlint
+  rules are untracked copies in the worktree, taken from that
+  repository at `201e41a`, because the sync stops on a tracked file it
+  did not write.
+
+## Reference
+
+- Tree: `~/projects/avalon-main/thermal-fixes`, commit `d458e61c`.
+- Code: `nix/agent/`, wired in `nix/apps.nix` and gated in
+  `nix/checks.nix` (`agent-egress`, `agent-hardening`,
+  `claude-settings`).
 - Runbook and threat model: `docs/AGENT.md`.
-- Red-team subagent: `.claude/agents/sandbox-escape.md`.
-- Flake inputs it uses: `github:sadjow/claude-code-nix` and
-  `github:sadjow/codex-cli-nix`, each on its own nixpkgs pin.
+- Agent packages: `github:sadjow/claude-code-nix` and
+  `github:sadjow/codex-cli-nix`.
 
 First consumer: `~/projects/vetroplach/main` (ESP32-S3 firmware and two
 KiCad boards, GitHub remote, one developer).
 
-## Blocker to settle before any code is copied
-
-The source lives in the private half of a work repository, under a GPL
-`COPYING`, and the files in `nix/agent/` carry no licence header of
-their own. Whether this code may be published in a personal GitHub
-repository, and under which licence, is not decided. Until it is:
-
-- Do not push copied source to a public remote.
-- Record the answer in `README.md` and add the licence file in the same
-  commit that first adds source.
-
-If the answer is no, the fallback is a clean rewrite from the design in
-"What the sandbox guarantees" below, not a copy.
-
 ## What the sandbox guarantees
 
-These are the invariants the extraction must keep. Each one has a
-source check or an escape probe today, and must keep one.
+These are the invariants. Each one has a check or an escape probe.
 
 1. **Mount namespace.** The checkout and a private home are read-write,
    `/nix` is read-only, `/tmp` and `/dev/shm` are bounded tmpfs, and
@@ -75,72 +74,41 @@ source check or an escape probe today, and must keep one.
 
 Known and accepted channels, to keep documented: a fixed-output
 derivation fetches through the daemon past the allowlist; the shared
-cargo download caches; the shared `ssh-known-hosts`; a writable
-credential file when `/login` is used instead of a setup token.
+download caches; the shared `ssh-known-hosts`; a writable credential
+file when `/login` is used instead of a setup token.
 
-## What is project-specific today
+## What the rewrite does better
 
-| Where | What | Becomes |
+| Original | Here |
+|---|---|
+| Project names, hosts, labs and tokens in the code | One function, `mkSandbox`, whose parameters are validated at evaluation |
+| One 871-line launcher that tests `-O "$HOME"` before each block | Two programs: `launcher.sh` runs as the operator, `session.sh` as the sandbox user |
+| The git directory search written twice, in the launcher and in the sandbox script, and held equal by a comment | One function in `scripts/common.sh` that both call |
+| `agent-hardening` greps the source for spellings of each flag | The sandbox program has a `print` mode, and the check asserts on the real bwrap arguments for three fixture layouts: plain clone, submodule, bare repository with worktrees |
+| `claude-settings` greps `agents.nix` for quoted names | The check takes the locked paths as data from the agent definition |
+| Escape probes name one submodule and report `BROKEN` without it | Probes discover submodules from git and report `skipped` with the reason |
+| Every agent may reach every agent's hosts | Each agent carries its own hosts; port 22 opens only with `sshHosts` |
+| The settings cross to the sandbox as environment variables that are cleared first | The overlay reader's output is parsed into shell variables and passed as arguments |
+| `git credential-store` on a read-only file prints a lock error on every fetch | A read-only credential helper that answers `get` and ignores the rest |
+| Onboarding fast-forwards the checkout and moves submodule pins | Onboarding reports where the checkout stands and moves nothing |
+
+## Parameters
+
+| Parameter | Default | Meaning |
 |---|---|---|
-| Everywhere | The `avalon-agent` prefix in paths, package names and log lines | `name` parameter; default `agent-sandbox` |
-| `proxy.nix` | GitLab, Atlassian, Braiins, lab hosts, the `10.36` network, the `192.168` pattern | `allowedHosts` and `allowedPatterns`; the core keeps only the agent, nix and cargo hosts |
-| `proxy.nix`, `default.nix`, `sandbox.nix` | probe-rs and SCPI ports from `bench`, one socat bridge per lab | `connectPorts` list and a `bridges` list (`{ name, host, port, loopback }`), both empty by default |
-| `default.nix`, `onboard.sh` | `gitHost`, GitLab token files, Atlassian token files, the write variants | A `credentials` list: `{ name, file, writeFile ? null, prompt, kind = "git" \| "basic" }`; `gitHost` optional |
-| `ssh.nix`, `onboard.sh` | Lab registry from `nuc/labs.nix`, `agent-<host>-bmm-lab` key, `nuc/nuc.nix` hints | `sshHosts` list, empty by default; with it empty no key step runs and no ssh config is written |
-| `onboard.sh`, `avalon-agent.sh`, `escape-probes.sh` | Submodule init, pin and branch steps; probes that name `ubos-main` | Discover submodules from git; run the steps and probes only when one exists |
-| `claude-prompt.txt`, `codex-prompt.txt` | Lab, GitLab and Jira paragraphs | A generic base prompt plus a `promptExtra` file from the consumer |
-| `sandbox.nix` | `packages` on PATH | Base list plus `extraPackages` |
-| `default.nix` | Cargo shared cache directories | `sharedCaches` list; cargo entries stay the default |
-| `docs/AGENT.md` | Lab key, Atlassian, bench and write-token sections | Core runbook here; project sections stay with the project |
-
-Nothing in `rebind.py` or `read-overlay.py` is project-specific beyond
-names.
-
-## Target layout
-
-```
-flake.nix            # inputs: nixpkgs, claude-code-nix, codex-cli-nix
-lib/default.nix      # mkSandbox: the one entry point
-lib/agents.nix       # claude, codex, escape as data
-lib/proxy.nix
-lib/ssh.nix
-lib/sandbox.nix
-lib/checks.nix       # agent-egress, agent-hardening, claude-settings
-scripts/launcher.sh  # was avalon-agent.sh
-scripts/sandbox.sh
-scripts/onboard.sh
-scripts/escape-probes.sh
-scripts/rebind.py
-scripts/read-overlay.py
-prompts/claude.txt
-prompts/codex.txt
-agents/sandbox-escape.md
-docs/SANDBOX.md      # threat model and runbook, was docs/AGENT.md
-examples/minimal/    # a flake that consumes the lib with defaults
-README.md
-```
-
-## The interface
-
-One function, exported as `lib.mkSandbox`, returning apps and checks:
-
-```nix
-sandbox.lib.mkSandbox {
-  inherit pkgs;
-  name = "vetroplach-agent";          # paths, package names, log lines
-  allowedHosts = [ "github.com" ... ]; # appended to the core list
-  allowedPatterns = [ ];               # anchored regexes, e.g. a LAN
-  connectPorts = [ ];                  # beyond 443 and 22
-  bridges = [ ];
-  sshHosts = [ ];
-  credentials = [ ];
-  gitHost = "github.com";              # ssh-to-https rewrite; optional
-  extraPackages = [ ];
-  promptExtra = ./agent-prompt.txt;    # optional
-  limits = { tmpfsSizeMiB = 8192; shmSizeMiB = 2048; };
-}
-# => { apps = { claude, codex, escape-test }; checks = { ... }; }
-```
+| `name` | `agent-sandbox` | Prefix of host paths, package names and log lines |
+| `allowedHosts` | `[ ]` | Hostnames added to the core list and the agent's own |
+| `allowedPatterns` | `[ ]` | Anchored extended regexes, for a network with no names |
+| `connectPorts` | `[ ]` | CONNECT ports beyond 443 |
+| `bridges` | `[ ]` | `{ name, host, port, loopback }`: a listener inside for a client that ignores the proxy variables |
+| `sshHosts` | `[ ]` | `{ name, host, user, port }`; empty means no ssh config and no key step |
+| `credentials` | `[ ]` | `{ name, kind = "git" \| "basic", host, user, prompt, write }` |
+| `gitHost` | `null` | Host whose ssh URLs git rewrites to https |
+| `extraPackages` | `[ ]` | Added to the session's PATH |
+| `promptExtra` | `null` | A file appended to the base prompt |
+| `sharedCaches` | cargo's | Home-relative paths every checkout shares |
+| `limits` | 8192 and 2048 MiB | Sizes of `/tmp` and `/dev/shm`, the ceiling for the overlay |
+| `defaultUser` | `agent` | The user the onboarding offers |
 
 Rules for the interface:
 
@@ -150,50 +118,63 @@ Rules for the interface:
   a widening is a reviewed line there. The overlay file keeps its rule:
   it only narrows.
 - `--board` and `--write` stay launcher flags. `--write` is refused
-  when no credential has a `writeFile`.
-- The consumer's checks come from the returned `checks`, so the
-  egress and hardening gates run in the consumer's `nix flake check`
-  against the source in the pinned input.
+  when no credential has `write = true`.
+- The consumer's checks come from the returned `checks`, so the gates
+  run in the consumer's `nix flake check` against the pinned input.
 
-Consumption is a flake input pinned in the consumer's `flake.lock`. A
-git submodule is possible and not planned: it would put the sandbox
-source inside the read-write checkout, and needs flake submodule
-support and a gitlink discipline the source project had to gate.
+Consumption is a flake input pinned in the consumer's `flake.lock`.
+
+## Layout
+
+```
+flake.nix            # inputs: nixpkgs, claude-code-nix, codex-cli-nix
+lib/default.nix      # mkSandbox: validation, host layout, wiring
+lib/agents.nix       # claude, codex, escape as data
+lib/proxy.nix        # the allowlist
+lib/ssh.nix          # the client config for sshHosts
+lib/sandbox.nix      # PATH, hosts file, the program that execs bwrap
+lib/checks.nix       # agent-egress, agent-hardening, claude-settings
+scripts/common.sh    # shared: the git directory search
+scripts/flags.sh     # the launcher flags
+scripts/gitdirs.sh   # operator: make each git directory bindable
+scripts/grants.sh    # operator: group access and the git ACL split
+scripts/launcher.sh  # operator stage
+scripts/session.sh   # sandbox-user stage: proxies, locks, banner
+scripts/sandbox.sh   # git protection and the bwrap invocation
+scripts/onboard.sh
+scripts/claude-login.sh
+scripts/escape-probes.sh
+scripts/rebind.py
+scripts/read-overlay.py
+tests/hardening.sh   # the fixture layouts and the assertions
+prompts/claude.txt
+prompts/codex.txt
+agents/sandbox-escape.md
+docs/SANDBOX.md      # threat model and runbook
+examples/minimal/    # a flake that consumes the lib with defaults
+README.md
+```
 
 ## Steps
 
-Each step is one branch-sized change that leaves `nix flake check`
-green.
+Each step leaves `nix flake check` green.
 
-1. **Scaffold.** `flake.nix`, `README.md` with the licence answer,
-   nixfmt and shellcheck checks, gitlint config. No sandbox code.
-2. **Import verbatim.** Copy `nix/agent/`, the three checks and
-   `docs/AGENT.md` unchanged into the layout above, with the source
-   commit hash in the commit body. This commit is the baseline that
-   later diffs are read against. It does not need to evaluate.
-3. **Rename.** Replace the `avalon-agent` prefix with the `name`
-   parameter everywhere, including the host layout
-   (`~/.config/<name>`, `~/.local/share/<name>`, `~/.cache/<name>`).
-4. **Parameterise the network.** `allowedHosts`, `allowedPatterns`,
-   `connectPorts`, `bridges`. Remove `labs` and `bench`. Rewrite the
-   `agent-egress` check: it counts listener spellings, and the count
-   changes when the per-lab bridge becomes a generic one.
-5. **Parameterise credentials and ssh.** The `credentials` list drives
-   both `onboard.sh` and the binds. GitHub is the tested case: a
-   fine-grained token in the `store` helper file. Remove the Atlassian
-   special case.
-6. **Make submodules optional.** Onboarding, the git-directory
-   protection and the escape probes work on a repository with none,
-   on one with a submodule, and on a bare-repository-plus-worktrees
-   layout (the layout of both the source project and vetroplach).
-7. **Prompts and docs.** Generic base prompts, `promptExtra`, and
-   `docs/SANDBOX.md` cut down to the core. Every path the doc names
-   must exist.
-8. **Example and escape run.** `examples/minimal` builds in
-   `nix flake check`. Run `nix run .#escape-test` from it on this
-   machine and record the result in the commit body; a build cannot
-   create a user namespace, so this is a manual gate.
-9. **Consume from vetroplach.** Add the input, call `mkSandbox`, add a
+1. **Scaffold.** Done: `flake.nix`, `README.md` and the nixfmt check.
+2. **Core.** Done. `lib/`, `scripts/`, `prompts/` and the three checks, with
+   every parameter in place. The scripts are fragments, so their
+   shellcheck gate is the build of each program.
+3. **Live run.** Done once, on the fixtures of the hardening check
+   and both users, with no escape. To repeat after any change:
+   `nix run .#escape-test` on this machine, as the
+   operator and as the dedicated user, on a plain clone, a clone with a
+   submodule and a bare repository with worktrees. A build cannot make
+   a user namespace, so this is a manual gate and its result goes in
+   the commit body.
+4. **Docs and example.** Done. `docs/SANDBOX.md`, `agents/sandbox-escape.md`
+   and `examples/minimal`. Every path the doc names must exist.
+5. **Import the skills flake.** Add the input, call `mkDoctrine`, sync,
+   and delete the untracked copies first.
+6. **Consume from vetroplach.** Add the input, call `mkSandbox`, add a
    short section to its `CLAUDE.md`, run the escape battery there, and
    run one supervised session that builds the firmware and runs the
    DRC check.
@@ -237,17 +218,18 @@ What it needs from the interface, to check the design against:
   root on the host.
 - The bench, lab and remote-probe machinery of the source project.
 - Agents other than Claude Code and Codex.
+- Moving the checkout: no fast-forward and no submodule pin update at
+  launch. The operator does both by hand.
 
 ## Not verified
 
-- Nothing here was built. The split between generic and specific code
-  comes from reading `default.nix`, `proxy.nix`, `agents.nix`,
-  `ssh.nix`, the head of `sandbox.nix`, the prompts, `docs/AGENT.md`
-  and a grep of the scripts. `launcher.sh` (871 lines), `sandbox.sh`
-  (427) and `onboard.sh` (589) were not read line by line, so step 2's
-  baseline is where hidden coupling will show.
-- Whether the `claude-settings` check, which reads settings file names
-  out of the Claude Code binary, works unchanged against the current
-  `claude-code-nix` release.
+- No agent session has run in the sandbox, only the escape battery.
+  The first supervised `nix run .#claude` is part of step 6, and is
+  where a missing bind or host for the agent itself will show.
+- The interactive half of the onboarding: the questions for the user,
+  a credential and an ssh key ran only without a terminal, where each
+  is skipped.
+- `--board`: the invocation is asserted, and no probe was attached.
+- aarch64-linux is listed as a system and was never built.
 - Whether Codex is wanted at all in the first consumer. It is kept
-  because it is data in `agents.nix`, not a second code path.
+  because it is data in `lib/agents.nix`, not a second code path.
