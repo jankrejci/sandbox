@@ -51,10 +51,10 @@ nix run .#claude -- --board # reach a board plugged into this machine
 
 Every parameter has a default, so `mkSandbox { inherit pkgs; }` is a
 working sandbox that reaches the agent, the nix cache and crates.io.
-The parameters and the credential shape are in the runbook, and
+The runbook lists every parameter and the shape of a credential.
 GitLab, Atlassian or any other service is one more entry in
-`credentials`.  [`examples/minimal`](examples/minimal/flake.nix) is the smallest
-consumer.
+`credentials`. [`examples/minimal`](examples/minimal/flake.nix) is the
+smallest consumer.
 
 ## Status
 

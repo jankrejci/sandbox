@@ -285,7 +285,8 @@ reads it. There is one shape for every service:
 
 ```nix
 credentials = [
-  # GitHub: git over https, and the gh client through GH_TOKEN.
+  # GitHub: git over https, and the gh client through GH_TOKEN. The
+  # client itself comes from extraPackages.
   {
     name = "github";
     host = "github.com";
@@ -327,7 +328,9 @@ credentials = [
 | `prompt` | What the onboarding calls the token |
 | `help` | One line shown before the question: where to make the token, and with which rights |
 
-On the host a credential is these files, mode 600 and the operator's:
+On the host a credential is these files. Each is the operator's and
+private, and readable by the sandbox group once the overlay names a
+user:
 
 ```
 ~/.config/<name>/credentials/<credential>.txt        the token
