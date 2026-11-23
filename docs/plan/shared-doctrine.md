@@ -25,7 +25,7 @@ is not pushed.
 | Rules `branching` and `named-constants` in `core` | Not started. |
 | A first project that consumes the doctrine | Not started. |
 | The findings of the second review | Fixed. |
-| The local override, the gate as a fact, the removal check | Planned. See "Three repositories". |
+| A local checkout for the gate, the gate as a fact, the removal check | Planned. See "Three repositories". |
 | The `checks` repository | It holds `mkChecks`, and this repository uses it. Coverage is not started. |
 
 ## Written from scratch
@@ -364,32 +364,46 @@ Two changes make the rule hold by construction. Neither is built.
   removed. A change that makes the doctrine a base then fails the gate
   of this repository.
 
-### A local checkout in place of the pin
+### The pin first, a local checkout by choice
 
-Work in a project often needs a change in a shared repository at the
-same time. Today that needs `--override-input` on each nix command,
-and the hook refuses a gate command with any argument.
+Decided: a project uses the pinned commit of each shared repository,
+on each machine and in CI. A change to a shared repository reaches a
+project through a commit and a new pin. A run then never depends on
+the state that a checkout on the disk happens to have.
 
-Planned: the apps read the override from the git config of the
-checkout.
+Decided: no submodules. The lock of the flake holds the commit, as a
+submodule does, and a submodule puts the shared repository inside the
+tree of each project.
+
+To use a change before the shared repository merges it:
+
+1. Commit the change on a branch of the shared repository and push
+   the branch.
+2. In the project, pin that branch:
+   `nix flake lock --override-input doctrine github:<owner>/<repository>/<branch>`.
+3. Run the sync and commit the lock with the synced files. CI can
+   fetch the commit, so the project stays green.
+4. After the merge, run `nix flake update doctrine` to return to the
+   main branch.
+
+A pin of a branch breaks if the branch is rebased, because the commit
+can disappear. Pin again after a rebase.
+
+To try a change with no commit, give the checkout to one command:
 
 ```
-git config doctrine.override.doctrine <path of the checkout>
-git config doctrine.override.sandbox <path of the checkout>
+nix run .#sync-doctrine --override-input doctrine git+file://<path of the checkout>
 ```
 
-- `sync-doctrine` and `gate` start again with the matching
-  `--override-input` and say so in their first line. The commands stay
-  plain, so the hook passes them.
-- Git does not commit its config, so the override stays on one
-  machine.
-- CI has no override and uses the pin. `doctrine-drift` fails there
-  until the shared change is merged and the lock of the project is
-  updated. That enforces the separate merge request for the shared
-  repository.
-
-A pin of the local path in `flake.lock` does not serve. The lock
-records a hash, so each edit needs a new lock.
+- This works today. The lock does not change, so nothing of it
+  reaches a commit.
+- It is a choice for one command and never the default.
+- It reaches only a direct input. For an input of an input, name both:
+  `--override-input doctrine/checks <path>`.
+- The hook refuses a gate command with any argument, so an agent
+  cannot run the gate this way. Planned: a setting in the git config
+  of one checkout, `doctrine.local.<input>`, that the gate reads and
+  names in its first line. Without the setting, the gate uses the pin.
 
 ### The shared repositories use each other
 
@@ -444,8 +458,9 @@ Each step is one branch-sized change that leaves the gate green.
    commit, keep `.claude/rules/firmware.md` as the project's own, and
    update `CLAUDE.md` to the convention below. Remove the gate of the
    project, or list the hook in `exclude` and keep it.
-9. **The local override.** Not started. `gate` and `sync-doctrine`
-   read `doctrine.override.<input>` from the git config.
+9. **A local checkout for the gate.** Not started. The gate reads
+   `doctrine.local.<input>` from the git config of one checkout. The
+   pin stays the default.
 10. **The gate as a fact, and the removal check.** Not started.
 11. **The `checks` repository.** In part. The formatters and linters
     are done, and this repository uses them. Coverage and CRAP follow
