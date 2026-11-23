@@ -102,7 +102,7 @@ file when `/login` is used instead of a setup token.
 | `connectPorts` | `[ ]` | CONNECT ports beyond 443 |
 | `bridges` | `[ ]` | `{ name, host, port, loopback }`: a listener inside for a client that ignores the proxy variables |
 | `sshHosts` | `[ ]` | `{ name, host, user, port }`; empty means no ssh config and no key step |
-| `credentials` | `[ ]` | `{ name, kind = "git" \| "basic", host, user, prompt, write }` |
+| `credentials` | `[ ]` | One token each: `{ name, host, git, env, user, askUser, userEnv, write, prompt, help }` |
 | `gitHost` | `null` | Host whose ssh URLs git rewrites to https |
 | `extraPackages` | `[ ]` | Added to the session's PATH |
 | `promptExtra` | `null` | A file appended to the base prompt |
@@ -226,9 +226,9 @@ What it needs from the interface, to check the design against:
 - No agent session has run in the sandbox, only the escape battery.
   The first supervised `nix run .#claude` is part of step 6, and is
   where a missing bind or host for the agent itself will show.
-- The interactive half of the onboarding: the questions for the user,
-  a credential and an ssh key ran only without a terminal, where each
-  is skipped.
+- The onboarding questions ran through a pty with typed answers, and
+  not yet by a person at a terminal. The Claude token step did not
+  run at all.
 - `--board`: the invocation is asserted, and no probe was attached.
 - aarch64-linux is listed as a system and was never built.
 - Whether Codex is wanted at all in the first consumer. It is kept

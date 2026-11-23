@@ -34,11 +34,28 @@
   # Hosts the session may ssh to with the sandbox's own key:
   # `{ name, host, user ? "agent", port ? 22 }`.
   sshHosts ? [ ],
-  # Secrets the operator keeps for the session, one file each:
-  # `{ name, kind ? "git", host ? null, user ? null, prompt ? ..., write ? false }`.
-  # A "git" one answers git on `host`. A "basic" one is `user:secret`
-  # for the session to read. `write = true` declares a second file with
-  # more rights, bound only on a `--write` launch.
+  # Secrets the operator keeps for the session. Each is one token in a
+  # file of its own under the config dir, which the onboarding asks for
+  # and the session only reads. What a token is used for is declared
+  # per credential, and any combination is valid:
+  #
+  #   name      required; the file is credentials/<name>.txt
+  #   host      the service's hostname, added to the allowlist
+  #   git       true: git answers on `host` with this token
+  #   env       a variable that carries the token inside the session,
+  #             for a client that reads one, such as GH_TOKEN
+  #   user      the user name that goes with the token, when it is fixed
+  #   askUser   true: the onboarding asks for the user name, such as the
+  #             email of an account, and keeps it in credentials/<name>.user
+  #   userEnv   a variable that carries the user name inside the session
+  #   write     true: a second token with more rights, kept apart and
+  #             bound only on a `--write` launch, where it replaces the
+  #             first for git and for `env`
+  #   prompt    what the onboarding calls the token when it asks
+  #   help      one line shown before the question: where to make the
+  #             token and which rights to give it
+  #
+  # With none of `git` and `env`, the token is a file the session reads.
   credentials ? [ ],
   # The git host whose ssh URLs are rewritten to https, because the
   # session holds a token and no key for it.
@@ -78,11 +95,15 @@ let
   normalCredentials = map (
     c:
     {
-      kind = "git";
       host = null;
+      git = false;
+      env = null;
       user = null;
+      askUser = false;
+      userEnv = null;
       write = false;
       prompt = "the ${c.name} token";
+      help = null;
     }
     // c
   ) credentials;
@@ -103,6 +124,31 @@ let
   isRelative =
     s: builtins.isString s && builtins.match "[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*/?" s != null;
   unique = xs: lib.unique xs == xs;
+  isOneLine = s: builtins.isString s && builtins.match "[^\t\n]+" s != null;
+  # A variable a credential may set. The sandbox sets its own variables
+  # for the proxy, git, nix and the loader, and a credential must not
+  # replace one of them.
+  isFreeVariable =
+    s:
+    builtins.isString s
+    && builtins.match "[A-Z][A-Z0-9_]*" s != null
+    &&
+      builtins.match "(GIT_CONFIG|NIX|LD)_.*|.*_PROXY|PATH|HOME|USER|TERM|LANG|SSL_CERT_FILE" s == null;
+  credentialVariables = lib.concatMap (
+    c: lib.optional (c.env != null) c.env ++ lib.optional (c.userEnv != null) c.userEnv
+  ) normalCredentials;
+  credentialFields = [
+    "name"
+    "host"
+    "git"
+    "env"
+    "user"
+    "askUser"
+    "userEnv"
+    "write"
+    "prompt"
+    "help"
+  ];
   problems = lib.concatLists [
     (lib.optional (!isName name) "name must match [a-z][a-z0-9-]*")
     (lib.optional (
@@ -122,25 +168,33 @@ let
       ]
     ) "limits takes tmpfsSizeMiB and shmSizeMiB only")
     (lib.optional (!unique (map (c: c.name) normalCredentials)) "credential names must be unique")
+    (lib.optional (!unique credentialVariables) "two credentials set the same variable")
     (lib.concatMap (
       c:
       lib.concatLists [
         (lib.optional (!isName c.name) "credential name ${toString c.name} must match [a-z][a-z0-9-]*")
+        (map (f: "credential ${c.name}: unknown field ${f}") (
+          lib.subtractLists credentialFields (builtins.attrNames c)
+        ))
+        (lib.optional (c.host != null && !isHost c.host) "credential ${c.name}: host must be a hostname")
+        (lib.optional (c.git && c.host == null) "credential ${c.name}: git = true needs a host")
         (lib.optional (
-          !builtins.elem c.kind [
-            "git"
-            "basic"
-          ]
-        ) "credential ${c.name}: kind must be \"git\" or \"basic\"")
+          c.env != null && !isFreeVariable c.env
+        ) "credential ${c.name}: env must be an upper-case variable the sandbox does not set itself")
         (lib.optional (
-          c.kind == "git" && (c.host == null || !isHost c.host)
-        ) "credential ${c.name}: a git credential needs a host")
+          c.userEnv != null && !isFreeVariable c.userEnv
+        ) "credential ${c.name}: userEnv must be an upper-case variable the sandbox does not set itself")
         (lib.optional (
-          builtins.match "[^\t\n]+" c.prompt == null
-        ) "credential ${c.name}: prompt must be one line without a tab")
+          c.userEnv != null && c.user == null && !c.askUser
+        ) "credential ${c.name}: userEnv needs user or askUser")
+        (lib.optional (c.user != null && c.askUser) "credential ${c.name}: set user or askUser, not both")
         (lib.optional (
-          c.user != null && builtins.match "[^\t\n: ]+" c.user == null
+          c.user != null && builtins.match "[^\t\n ]+" c.user == null
         ) "credential ${c.name}: user must be one word")
+        (lib.optional (!isOneLine c.prompt) "credential ${c.name}: prompt must be one line without a tab")
+        (lib.optional (
+          c.help != null && !isOneLine c.help
+        ) "credential ${c.name}: help must be one line without a tab")
       ]
     ) normalCredentials)
     (lib.concatMap (
@@ -234,21 +288,40 @@ let
     };
   };
 
-  gitCredentials = map (c: c.name) (builtins.filter (c: c.kind == "git") normalCredentials);
+  # What the sandbox program does with each credential: `name:host` for
+  # one that answers git, and `VARIABLE=file` for one that crosses as a
+  # variable, the file being the token or the user name beside it.
+  gitCredentials = map (c: "${c.name}:${c.host}") (builtins.filter (c: c.git) normalCredentials);
+  envCredentials = lib.concatMap (
+    c:
+    lib.optional (c.env != null) "${c.env}=${c.name}.txt"
+    ++ lib.optional (c.userEnv != null) "${c.userEnv}=${c.name}.user"
+  ) normalCredentials;
   writeCredentials = map (c: c.name) (builtins.filter (c: c.write) normalCredentials);
 
+  # One line per credential for the banner: its name and its uses.
+  credentialSummary = map (
+    c:
+    c.name
+    + lib.optionalString (c.git || c.env != null) (
+      "("
+      + lib.concatStringsSep "," (lib.optional c.git "git" ++ lib.optional (c.env != null) c.env)
+      + ")"
+    )
+  ) normalCredentials;
+
   # The credentials as the onboarding reads them: one line each, the
-  # fields separated by tabs, `-` for an absent one, the prompt last.
+  # fields separated by tabs, `-` for an absent one.
   credentialTable = pkgs.writeText "${name}-credentials" (
     lib.concatMapStrings (
       c:
       lib.concatStringsSep "\t" [
         c.name
-        c.kind
-        (if c.host == null then "-" else c.host)
-        (if c.user == null then "-" else c.user)
+        (if c.user != null then c.user else "-")
+        (if c.askUser then "1" else "0")
         (if c.write then "1" else "0")
         c.prompt
+        (if c.help == null then "-" else c.help)
       ]
       + "\n"
     ) normalCredentials
@@ -311,6 +384,7 @@ let
         proxy.coreHosts
         ++ agent.hosts
         ++ allowedHosts
+        ++ lib.concatMap (c: lib.optional (c.host != null) c.host) normalCredentials
         ++ map (b: b.host) bridges
         ++ map (h: h.host) normalSshHosts
       )) allowedPatterns;
@@ -335,6 +409,7 @@ let
           extraPackages
           sharedCaches
           gitCredentials
+          envCredentials
           writeCredentials
           ;
       };
@@ -360,6 +435,7 @@ let
             ''
               name=${escapeShellArg name}
               agentName=${escapeShellArg agent.name}
+              credentialSummary=${escapeShellArg (words credentialSummary)}
               configDir=${escapeShellArg layout.configDir}
               writeConfigDir=${escapeShellArg layout.writeConfigDir}
               dataDir=${escapeShellArg layout.dataDir}

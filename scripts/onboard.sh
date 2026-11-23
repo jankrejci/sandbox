@@ -117,40 +117,46 @@ check_user() {
   fi
 }
 
-# Makes sure that each declared credential has its file, and asks for
-# the ones that do not. A git credential is one line of git's credential
-# store. A basic one is `user:secret`, for the session to read itself.
+# Makes sure that each declared credential has its token, and asks for
+# the ones that do not. A token is one line in `<name>.txt`. The user
+# name that goes with it, when there is one, is one line in
+# `<name>.user`: written from the declaration, or asked for.
+#
+# A token is never replaced here. To change one, delete its file and
+# start again.
 # Arguments: the directory under the home, `all` or `write`.
 ensure_credentials() {
   local dir="$HOME/$1/credentials" which=$2
-  local name kind host user write prompt file secret
-  while IFS=$'\t' read -r name kind host user write prompt; do
-    [ -n "$name" ] || continue
+  local cred user askUser write prompt help file secret
+  while IFS=$'\t' read -r cred user askUser write prompt help; do
+    [ -n "$cred" ] || continue
     [ "$which" = all ] || [ "$write" = 1 ] || continue
-    [ "$which" = all ] || prompt="$prompt (write)"
-    file="$dir/$name.txt"
-    if [ -s "$file" ]; then
+    [ "$which" = all ] || prompt="$prompt, with write access"
+    file="$dir/$cred.txt"
+    if [ "$user" != - ] && [ "$(cat "$dir/$cred.user" 2> /dev/null)" != "$user" ]; then
+      write_secret "$dir/$cred.user" "$user"
+    fi
+    if [ -s "$file" ] && { [ "$askUser" = 0 ] || [ -s "$dir/$cred.user" ]; }; then
       log ok "$file"
       continue
     fi
-    if [ "$user" = - ]; then
-      if [ "$kind" = git ]; then
-        # A git host reads only the token, so any name that is not
-        # blank works.
-        user=$name
-      elif ! user=$(ask "Type the user name for $prompt, or press Enter to skip: ") || [ -z "$user" ]; then
+    if ((interactive)) && [ "$help" != - ]; then
+      printf '\n%s: %s\n' "$cred" "$help" >&2
+    fi
+    if [ "$askUser" = 1 ] && [ ! -s "$dir/$cred.user" ]; then
+      if ! user=$(ask "Type the user name for $prompt, or press Enter to skip: ") || [ -z "$user" ]; then
         log todo "$file is missing, so the session cannot use $prompt."
         continue
       fi
+      write_secret "$dir/$cred.user" "$user"
     fi
-    if ! secret=$(ask_secret "Paste $prompt, or press Enter to skip: ") || [ -z "$secret" ]; then
-      log todo "$file is missing, so the session cannot use $prompt."
-      continue
+    if [ ! -s "$file" ]; then
+      if ! secret=$(ask_secret "Paste $prompt, or press Enter to skip: ") || [ -z "$secret" ]; then
+        log todo "$file is missing, so the session cannot use $prompt."
+        continue
+      fi
+      write_secret "$file" "$secret"
     fi
-    case "$kind" in
-      git) write_secret "$file" "https://$user:$secret@$host" ;;
-      basic) write_secret "$file" "$user:$secret" ;;
-    esac
     log made "$file"
   done < "$credentials"
 }

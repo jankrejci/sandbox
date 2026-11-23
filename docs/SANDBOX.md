@@ -258,9 +258,10 @@ per step and asks for what it can write itself:
 
 1. **The user.** It offers `defaultUser` and writes the answer into the
    overlay. Type `-` to run as yourself.
-2. **Each credential.** It asks for the secret and writes one file per
-   credential under `~/.config/<name>/credentials/`. Press Enter to
-   skip one.
+2. **Each credential.** It shows the credential's `help` line, asks
+   for the token and writes it under `~/.config/<name>/credentials/`.
+   Press Enter to skip one; the next start asks again. See
+   [Credentials](#credentials).
 3. **An ssh key**, when the sandbox declares an ssh host. It prints the
    public half to authorise on each host.
 4. **Each uninitialised submodule**, with its URL.
@@ -275,6 +276,96 @@ state directory as the operator:
 ```sh
 CLAUDE_CONFIG_DIR=~/.local/share/<name>/state/claude claude plugin install <plugin>
 ```
+
+### Credentials
+
+A credential is one token the operator keeps for the session. The
+flake declares it, the onboarding asks for it, and the session only
+reads it. There is one shape for every service:
+
+```nix
+credentials = [
+  # GitHub: git over https, and the gh client through GH_TOKEN.
+  {
+    name = "github";
+    host = "github.com";
+    git = true;
+    env = "GH_TOKEN";
+    write = true;
+    help = "github.com/settings/personal-access-tokens: Contents read-only";
+  }
+  # GitLab, self-hosted: git, and the glab client.
+  {
+    name = "gitlab";
+    host = "gitlab.example.com";
+    git = true;
+    env = "GITLAB_TOKEN";
+  }
+  # Atlassian: an API token that goes with the email of the account.
+  {
+    name = "atlassian";
+    host = "example.atlassian.net";
+    askUser = true;
+    env = "ATLASSIAN_API_TOKEN";
+    userEnv = "ATLASSIAN_EMAIL";
+  }
+  # Anything else: a file the session reads.
+  { name = "registry"; }
+];
+```
+
+| Field | Meaning |
+|---|---|
+| `name` | Required. Names the files and the question |
+| `host` | The service's hostname. It is added to the allowlist |
+| `git` | `true`: git answers on `host` with the token |
+| `env` | A variable that carries the token inside the session |
+| `user` | The user name that goes with the token, when it is fixed |
+| `askUser` | `true`: the onboarding asks for the user name |
+| `userEnv` | A variable that carries the user name inside the session |
+| `write` | `true`: a second token with more rights, for `--write` |
+| `prompt` | What the onboarding calls the token |
+| `help` | One line shown before the question: where to make the token, and with which rights |
+
+On the host a credential is these files, mode 600 and the operator's:
+
+```
+~/.config/<name>/credentials/<credential>.txt        the token
+~/.config/<name>/credentials/<credential>.user       the user name, if any
+~/.config/<name>-write/credentials/<credential>.txt  the write token
+```
+
+- **To add one**, add it to the flake and start a session. The
+  onboarding asks for it. You can also write the file yourself.
+- **To change one**, delete its file and start a session.
+- **To use one inside**, read `$GH_TOKEN`, let git ask for it, or read
+  `~/.config/<name>/credentials/<credential>.txt`.
+
+How a token reaches the session:
+
+- **The files** are bound read-only, so a session can use a token and
+  cannot change or add one.
+- **git** gets one helper per credential that answers only for its
+  host, and only answers. A git host reads the token and ignores the
+  user name, so a token without one is sent as the user `token`.
+- **A variable** is read from the file inside the namespace, by the
+  shell that starts the agent. The token is on no command line and in
+  no environment on the host. Every process the session starts
+  inherits it, which is what a variable is for; a token that must not
+  reach a build stays a file.
+- **A write token** is in a directory that is bound only with
+  `--write`. On such a launch it replaces the read token for git and
+  for `env`.
+
+Give the read token the least rights that let the session fetch. Give
+the write token only what a session may do unattended: on GitHub,
+contents and pull requests on the one repository, and protect the
+main branch on the server. A token is bound to a host only for git.
+A variable goes wherever the session sends it, and the allowlist is
+what limits where that is.
+
+The Claude login is not a credential in this list. It is the agent's
+own, and the onboarding makes it with `claude setup-token`.
 
 ### The overlay
 
@@ -292,6 +383,31 @@ shm_size_mb = 1024
 
 An unknown key or a value above the ceiling stops the launch.
 
+## Parameters
+
+Every parameter of `mkSandbox` has a default. Each one is described
+where it is defined, in [`lib/default.nix`](../lib/default.nix).
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `pkgs` | required | The package set the programs are built from |
+| `name` | `agent-sandbox` | Prefix of the host paths, the package names and the log lines |
+| `allowedHosts` | `[ ]` | Hostnames a session may reach, beside the core list and the agent's own |
+| `allowedPatterns` | `[ ]` | Extended regular expressions for hosts with no name |
+| `connectPorts` | `[ ]` | CONNECT ports beyond 443 |
+| `credentials` | `[ ]` | Tokens for the session; see [Credentials](#credentials) |
+| `gitHost` | `null` | The host whose ssh URLs git rewrites to https |
+| `sshHosts` | `[ ]` | `{ name, host, user, port }`: hosts the session may ssh to with its own key |
+| `bridges` | `[ ]` | `{ name, host, port, loopback }`: a listener inside for a client that ignores the proxy variables |
+| `extraPackages` | `[ ]` | Packages on the session's PATH beside the base list |
+| `promptExtra` | `null` | A file appended to the base prompt of each agent |
+| `sharedCaches` | cargo's | Home-relative paths every checkout shares |
+| `limits` | 8192 and 2048 MiB | `tmpfsSizeMiB` and `shmSizeMiB`, the ceiling for the overlay |
+| `defaultUser` | `agent` | The user the onboarding offers |
+
+A wrong value fails when the flake is evaluated, with every problem in
+one message.
+
 ## Launcher flags
 
 Both come before any argument for the agent.
@@ -301,8 +417,8 @@ Both come before any argument for the agent.
   The session then reaches every device, held back only by the node
   permissions. Give the probe's node to a group the sandbox user holds
   with a udev rule.
-- **`--write`** binds `~/.config/<name>-write` and makes git use the
-  write file of each credential that has one. Without it a push fails
+- **`--write`** binds `~/.config/<name>-write`, and git and the `env`
+  variable use the write token of each credential that has one. Without it a push fails
   on authentication, and work leaves the sandbox as commits on a branch
   that the operator reviews and pushes. It is refused when no
   credential declares `write = true`.

@@ -89,14 +89,21 @@
             {
               name = "github";
               host = "github.com";
-              prompt = "a GitHub fine-grained token";
+              git = true;
+              env = "GH_TOKEN";
               write = true;
+              prompt = "a GitHub fine-grained token";
+              help = "github.com/settings/personal-access-tokens: Contents read-only";
             }
             {
               name = "tracker";
-              kind = "basic";
-              prompt = "the issue tracker API token";
+              host = "tracker.example.org";
+              askUser = true;
+              env = "TRACKER_TOKEN";
+              userEnv = "TRACKER_USER";
             }
+            # A token with no declared use is a file the session reads.
+            { name = "plain"; }
           ];
           gitHost = "github.com";
           extraPackages = [ pkgs.hello ];

@@ -21,10 +21,16 @@ The threat model and the runbook are in
       agent = sandbox.lib.mkSandbox {
         pkgs = nixpkgs.legacyPackages.${system};
         name = "my-agent";
-        allowedHosts = [ "github.com" "api.github.com" ];
+        allowedHosts = [ "api.github.com" ];
         gitHost = "github.com";
         credentials = [
-          { name = "github"; host = "github.com"; write = true; }
+          {
+            name = "github";
+            host = "github.com";
+            git = true;       # git answers with the token
+            env = "GH_TOKEN"; # and the gh client reads it
+            write = true;     # a second token, bound by --write
+          }
         ];
       };
     in
@@ -45,8 +51,9 @@ nix run .#claude -- --board # reach a board plugged into this machine
 
 Every parameter has a default, so `mkSandbox { inherit pkgs; }` is a
 working sandbox that reaches the agent, the nix cache and crates.io.
-The parameters are documented in [`lib/default.nix`](lib/default.nix),
-and [`examples/minimal`](examples/minimal/flake.nix) is the smallest
+The parameters and the credential shape are in the runbook, and
+GitLab, Atlassian or any other service is one more entry in
+`credentials`.  [`examples/minimal`](examples/minimal/flake.nix) is the smallest
 consumer.
 
 ## Status

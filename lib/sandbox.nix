@@ -15,8 +15,11 @@
   bridges,
   extraPackages,
   sharedCaches,
-  # The names of the git credentials, and of those with a write file.
+  # The credentials that answer git, as `name:host`, those that cross as
+  # a variable, as `VARIABLE=file`, and the names of those with a write
+  # token.
   gitCredentials,
+  envCredentials,
   writeCredentials,
 }:
 let
@@ -74,13 +77,23 @@ let
       directory = *
   '';
 
-  # A credential helper that only answers. git's own store helper also
-  # writes after a successful login, which fails on a read-only file and
-  # prints an error on every fetch. git runs this as `<helper> <file>
-  # <operation>`.
+  # The credential helper git runs as `<helper> <host> <file> <operation>`,
+  # where `<file>` is the token file without its extension. It answers
+  # for its one host from the token and the user name beside it, and it
+  # only answers: git's own store helper also writes after a successful
+  # login, which fails on a read-only file and prints an error on every
+  # fetch. A token with no user name gets one, because a git host reads
+  # only the token and refuses a blank name.
   credentialHelper = pkgs.writeShellScript "${name}-git-credential" ''
-    [ "$2" = get ] || exit 0
-    exec ${pkgs.git}/bin/git credential-store --file "$1" get
+    [ "$3" = get ] || exit 0
+    host=
+    while IFS== read -r key value; do
+      [ "$key" = host ] && host=$value
+    done
+    [ "$host" = "$1" ] && [ -r "$2.txt" ] || exit 0
+    user=token
+    [ -r "$2.user" ] && user=$(cat "$2.user")
+    printf 'username=%s\npassword=%s\n' "$user" "$(cat "$2.txt")"
   '';
 
   # A bridge's host answers on the bridge's loopback address inside, so
@@ -132,6 +145,7 @@ lib.getExe (
       gitHost=${escapeShellArg (if gitHost == null then "" else gitHost)}
       gitConfig=${gitConfig}
       gitCredentials=${escapeShellArg (words gitCredentials)}
+      envCredentials=${escapeShellArg (words envCredentials)}
       writeCredentials=${escapeShellArg (words writeCredentials)}
       credentialHelper=${credentialHelper}
       proxyUrl=${escapeShellArg "http://${proxy.loopback}:${toString proxy.port}"}

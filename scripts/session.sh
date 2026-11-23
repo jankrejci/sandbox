@@ -50,8 +50,8 @@ if [ "$write" -eq 1 ]; then
   [ -n "$writeCredentials" ] \
     || die "--write needs a credential with write = true, and this sandbox declares none."
   for c in $writeCredentials; do
-    [ -r "$HOME/$writeConfigDir/credentials/$c.txt" ] \
-      || die "--write needs the file ~/$writeConfigDir/credentials/$c.txt, and $(id -un) cannot read it."
+[ -r "$HOME/$writeConfigDir/credentials/$c.txt" ] \
+      || die "--write needs the write token of $c in ~/$writeConfigDir/credentials/$c.txt, and $(id -un) cannot read it. Start again on a terminal and the onboarding asks for it."
   done
 fi
 
@@ -285,6 +285,9 @@ for p in $sharedCaches; do
 done
 echo "    RW  ~/$shareDir  (files from the operator)"
 echo "    RO  ~/$configDir ~/.gitconfig /etc/nix"
+if [ -n "$credentialSummary" ]; then
+  echo "        tokens: $credentialSummary"
+fi
 if [ -n "$sshConfigTemplate" ]; then
   echo "    RO  ~/.ssh/config  (hosts: $sshHostNames)"
   [ -n "$identities" ] || echo "        there is no key in ~/$sshKeyDir, so no host answers"

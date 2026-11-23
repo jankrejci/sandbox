@@ -210,10 +210,20 @@ fi
 
 # --- environment -------------------------------------------------------
 #
+# A credential is read from the config dir, or on a write launch from
+# the write dir when it has a token there.
+# Arguments: the name of the credential.
+credential_dir() {
+  if [ "$write" -eq 1 ] && [[ " $writeCredentials " == *" $1 "* ]]; then
+    printf '%s\n' "$home/$writeConfigDir/credentials"
+  else
+    printf '%s\n' "$home/$configDir/credentials"
+  fi
+}
+
 # The git settings cross as GIT_CONFIG_* variables. The helper list is
 # emptied first, so a helper the operator's ~/.gitconfig names does not
-# run. Each git credential is one read-only helper on its file, and a
-# write launch names the write file of a credential that has one.
+# run. Each credential that answers git is one helper for its host.
 #
 # Automatic gc and maintenance are off and run on the host instead. A gc
 # expires the reflogs of every worktree, the session cannot write those
@@ -231,15 +241,21 @@ if [ -n "$gitHost" ]; then
 fi
 git_setting credential.helper ""
 for c in $gitCredentials; do
-  file="$home/$configDir/credentials/$c.txt"
-  if [ "$write" -eq 1 ] && [[ " $writeCredentials " == *" $c "* ]]; then
-    file="$home/$writeConfigDir/credentials/$c.txt"
-  fi
-  git_setting credential.helper "$credentialHelper $file"
+  git_setting credential.helper \
+    "$credentialHelper ${c#*:} $(credential_dir "${c%%:*}")/${c%%:*}"
 done
 git_setting gc.auto 0
 git_setting maintenance.auto false
 gitEnv+=(--setenv GIT_CONFIG_COUNT "$gitSettings")
+
+# A credential that crosses as a variable is read inside the namespace,
+# from the read-only bind, by the shell that starts the agent. So the
+# token is on no command line and in no environment on the host.
+secrets=()
+for c in $envCredentials; do
+  file=${c#*=}
+  secrets+=("${c%%=*}" "$(credential_dir "${file%.*}")/$file")
+done
 
 # ZELLIJ and TMUX reach the session when the terminal runs in that
 # multiplexer. Claude Code reads them to keep a renderer off that the
@@ -300,6 +316,15 @@ innerScript='
       bridges=$((bridges - 1))
     done
   } >> "$bridgeDir"/listeners.log 2>&1
+  secrets=$1
+  shift
+  while [ "$secrets" -gt 0 ]; do
+    if [ -r "$2" ]; then
+      export "$1=$(cat "$2")"
+    fi
+    shift 2
+    secrets=$((secrets - 2))
+  done
   exec "$run" "$@"
 '
 
@@ -375,6 +400,7 @@ cmd=(
   --chdir "$root"
   "$bash" -c "$innerScript" sandbox
   "$bridgeDir" "$proxyPort" "$loopback" "$agentRun" "$bridgeCount" "${listeners[@]}"
+  "${#secrets[@]}" "${secrets[@]}"
   "$@"
 )
 
