@@ -1,0 +1,3 @@
+firmware: sensor: Read the plan view offset from `config.toml`
+
+- 3 boards shipped with the offset baked in

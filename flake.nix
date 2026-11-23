@@ -27,6 +27,23 @@
           find . -name '*.sh' -print0 | xargs -0 shellcheck --external-sources
           touch $out
         '';
+
+        # Building the app runs the shellcheck of `writeShellApplication`,
+        # which also knows the options the wrapper sets.
+        gitlint-app = import ./lib/gitlint.nix { inherit pkgs; };
+
+        gitlint-rules =
+          pkgs.runCommand "gitlint-rules-check"
+            {
+              nativeBuildInputs = [
+                pkgs.git
+                pkgs.gitlint
+              ];
+            }
+            ''
+              bash ${./tests/gitlint/run.sh} ${./sets/core/gitlint} ${./tests/gitlint}
+              touch $out
+            '';
       });
     };
 }
