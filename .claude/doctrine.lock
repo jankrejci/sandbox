@@ -1,4 +1,5 @@
 9ffb0489933eabd66b58d331d0c24dabeb7afc7d546106ea32517a6b53565bae  .claude/hooks/gate_invocation.py
+08dee629f1e5bc46282a9324811a8d4165271b165be582f6981a110e0a4370e4  .claude/skills/commit/SKILL.md
 d2ca729dd91922b7432916d19ed0bed37ff205bf6bbef8f2d6592f024a2b5106  .gitlint
 f837afc928b65d4e728c2f57655eb8d629e0b8bd3b545d9c1cb16cbb9154eaea  .gitlint-rules/body_rules.py
 4c8a96eab130e91295976f2b6af1774a8cd6a894d6e8283a4e10a72c7b6c8a64  .gitlint-rules/title_rules.py
