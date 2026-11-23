@@ -24,6 +24,9 @@ is not pushed.
 | Sets `rust`, `nix`, `firmware`, `pcb` | Not started. |
 | Rules `branching` and `named-constants` in `core` | Not started. |
 | A first project that consumes the doctrine | Not started. |
+| The findings of the second review | Fixed. |
+| The local override, the gate as a fact, the removal check | Planned. See "Three repositories". |
+| The `checks` repository | Created and empty. See "Three repositories". |
 
 ## Written from scratch
 
@@ -60,7 +63,9 @@ doctrine.lib.mkDoctrine {
 #   apps.sync-doctrine   # copy the pinned files into the checkout
 #   apps.gitlint         # lint <base>..HEAD with the pinned gitlint
 #   apps.gate            # run every check in one run
+#   packages             # the three apps, for a dev shell
 #   checks.doctrine-drift
+#   checks.doctrine-setup
 #   checks.instruction-paths
 #   checks.claude-md-limit
 # }
@@ -122,8 +127,8 @@ missing fact is a stated skip, not a guess: with no architecture docs,
 `review-branch` says it ran no architecture check.
 
 `sync-doctrine` writes a template `project.md` only when none exists.
-The `doctrine-drift` check fails when the file lacks a fact a synced
-skill needs.
+The `doctrine-setup` check reads the names of the facts from the
+template. It fails on a project file that lacks one of them.
 
 ## The gate
 
@@ -149,7 +154,7 @@ can watch, with nothing piped and nothing cut down.
 - `gate.nixArguments` passes arguments to each nix command of a run.
   `gate.devShell` names a dev shell that a run enters first.
 - A synced hook refuses a gate command that is piped, chained or
-  redirected. The drift check fails until the settings of the project
+  redirected. The setup check fails until the settings of the project
   run the hook.
 
 The runner is Python, because it follows the event stream of nix and
@@ -204,13 +209,16 @@ path in the nix store.
   or when fewer than a minimum number of files were scanned.
 - **`claude-md-limit` check**: fails when `CLAUDE.md` passes 200
   lines.
-- **`doctrine-drift` check**: fails when a synced file in the project
-  differs from the pinned copy, when a fact is missing, or when the
-  settings do not run the synced hook.
+- **`doctrine-drift` check**: fails on a synced file in the project
+  that differs from the pinned copy.
+- **`doctrine-setup` check**: fails on a missing fact, on a fact
+  with no value, and on settings that do not run a synced hook.
 
 This repository also has checks of its own. `python` formats, lints
 and type-checks each Python file. `shellcheck` lints each shell file.
-`gate` tests the gate and the hook against a stand-in for nix.
+`nixfmt` holds the format of each nix file. The tests are in
+`tests/default.nix`: `gate` runs the gate against a stand-in for nix,
+and `hook` runs the hook on commands.
 
 ## The gitlint rules
 
@@ -239,21 +247,21 @@ flake.nix
 ruff.toml  mypy.ini          # the lint and type settings for Python
 lib/default.nix              # mkDoctrine
 lib/render.sh                # one set into the tree the sync copies
-lib/sync.py                  # the sync app
-lib/drift.sh                 # the drift check
+lib/sync.py                  # the sync app and its two checks
 lib/gate.nix  lib/gate.py    # the gate app
 lib/gitlint.nix  lib/gitlint.sh
-lib/instruction-paths.nix  lib/instruction_paths.py
-lib/claude-md-limit.nix  lib/claude_md_limit.sh
+lib/instruction_paths.py
+lib/claude_md_limit.sh
 sets/core/skills/<name>/SKILL.md
 sets/core/rules/<name>.md
 sets/core/hooks/gate_invocation.py
 sets/core/gitlint/.gitlint
 sets/core/gitlint/.gitlint-rules/body_rules.py
-sets/<set>/set.nix           # the default paths of the set's rules
+sets/<set>/set.nix           # the default paths of the rules, and the hooks
 sets/<set>/rules/<name>.md
-templates/project.md  templates/settings.json
+templates/project.md
 examples/minimal/            # a flake that consumes the lib
+tests/default.nix            # the tests, as flake checks
 tests/<part>/                # one directory for each tested part
 README.md
 ```
@@ -276,7 +284,152 @@ also links `.agents/skills` to `.claude/skills` for other agent CLIs.
   so a stale copy fails the gate and CI.
 - This repository consumes itself. Its own `.claude/` is the synced
   `core`, `comments`, `shell` and `python` sets, and its own gate
-  runs the three checks.
+  runs the four checks.
+
+## Three repositories
+
+Decided: the shared work lives in three repositories. A project takes
+each one as a flake input.
+
+| Repository | Holds | State |
+|---|---|---|
+| `sandbox` | The sandbox that runs the agent. | Exists. |
+| doctrine, this one | Skills, rules, the sync, the commit lint, the gate and its hook. | Exists. |
+| `checks` | Coverage, the CRAP score, formatters and linters. | Created and empty. |
+
+Each one has the shape of `mkDoctrine`: one function that takes `pkgs`
+and returns `apps` and `checks`.
+
+Three things must be true before a part gets a repository of its own:
+
+1. A project can use the part alone.
+2. The part changes for its own reasons.
+3. The part meets the rest through an interface that seldom changes.
+
+The gate stays here. The hook, the `doctrine` rule and the skills name
+its three forms, so a new form changes all of them in one commit.
+`lib/gate.nix` takes only the lint program and the steps. If a project
+without an agent needs the gate, the gate can move then.
+
+Every project is a flake. A project without a flake gets nothing from
+these repositories, and the owner accepts that.
+
+### The `checks` repository
+
+The repository declares a framework and names no language tool. Each
+project adds its own rows.
+
+- **Coverage and CRAP.** The CRAP score of a function rises with its
+  complexity and with its lines that no test runs. The framework holds
+  the format of a committed baseline, the comparison that fails on a
+  higher score, and the app that writes the baselines again. A project
+  adds one row for each group of tests. A row names the command that
+  gives the scores. A Rust project uses `cargo-crap` there.
+- **Formatters and linters.** `treefmt-nix` is the framework. A
+  project declares its tools once and gets `nix fmt` and a check. The
+  `checks` repository adds a short wrapper at most.
+- **The gate.** Each result is a flake check. The gate builds a check
+  of a project with no change, so the `checks` repository and the gate
+  share no code.
+
+The tools differ between the languages:
+
+| Language | Coverage | Complexity | CRAP |
+|---|---|---|---|
+| Rust | `cargo-crap` | `cargo-crap` | Yes. |
+| Python | `coverage.py` | `radon` or `lizard` | Yes, with a script of the project. |
+| Bash | `kcov` | No dependable tool found. | No. A floor of covered lines only. |
+| Nix | No tool found. | No tool found. | No. |
+
+This repository lints Python with `ruff` and `mypy` and shell with
+`shellcheck`. It has no linter for nix. `statix` and `deadnix` are
+candidates.
+
+### A layer, not a base
+
+Decided: a project works after it removes any of the three inputs.
+Three rules keep that true.
+
+1. A project adds a layer only by a merge:
+   `apps = own // doctrine.apps` and
+   `checks = own // doctrine.checks`. To remove the layer, delete the
+   input and the two merges.
+2. The build and the tests of a project are plain flake checks,
+   written with the tools of the project. No helper of a shared
+   repository stands between them and `nix flake check`.
+3. A layer leaves plain data behind. A synced file is an ordinary
+   committed file. A baseline is an ordinary file. A formatter setup
+   is a `treefmt` configuration that upstream `treefmt-nix` reads with
+   no wrapper.
+
+After a project removes the doctrine input, the synced skills, rules
+and gitlint files stay and belong to the project. The apps `gate`,
+`gitlint` and `sync-doctrine` go, and the four checks go with them.
+
+Two changes make the rule hold by construction. Neither is built.
+
+- The gate command becomes a fact in `.claude/project.md`. The skills
+  and the `doctrine` rule read the fact and stop naming
+  `nix run .#gate`. A project that leaves the doctrine sets the fact
+  to `nix flake check`. This reverses the first sentence of "The
+  gate".
+- A check here evaluates the example project with the doctrine wiring
+  removed. A change that makes the doctrine a base then fails the gate
+  of this repository.
+
+### A local checkout in place of the pin
+
+Work in a project often needs a change in a shared repository at the
+same time. Today that needs `--override-input` on each nix command,
+and the hook refuses a gate command with any argument.
+
+Planned: the apps read the override from the git config of the
+checkout.
+
+```
+git config doctrine.override.doctrine <path of the checkout>
+git config doctrine.override.sandbox <path of the checkout>
+```
+
+- `sync-doctrine` and `gate` start again with the matching
+  `--override-input` and say so in their first line. The commands stay
+  plain, so the hook passes them.
+- Git does not commit its config, so the override stays on one
+  machine.
+- CI has no override and uses the pin. `doctrine-drift` fails there
+  until the shared change is merged and the lock of the project is
+  updated. That enforces the separate merge request for the shared
+  repository.
+
+A pin of the local path in `flake.lock` does not serve. The lock
+records a hash, so each edit needs a new lock.
+
+### The shared repositories use each other
+
+Each shared repository can use the other two for its own development,
+as this one uses its own doctrine. Each side pins an older commit of
+the other, so nix accepts the cycle. Two rules stop the lock files
+from growing:
+
+1. The function of each repository takes only `pkgs`. A project then
+   needs no other input of that repository.
+2. A project points the development inputs of a shared repository at
+   its own inputs: `inputs.doctrine.inputs.sandbox.follows = "sandbox"`.
+
+### Similar projects
+
+A search found each part of this approach in use, and no project that
+joins them. Only the summaries of the search were read, so check a
+project before you depend on it.
+
+| Part | Project | Difference |
+|---|---|---|
+| Skills through a flake | `flake-skills`, `agent-skills-nix` | Skills only. |
+| The setup of an agent through nix | `nix-claude-code` | It configures the machine of a user, not a checkout. |
+| Skills and hooks for many projects | The plugins of Claude Code | No checks, no commit lint, no paths for a rule. |
+| One source of rules for several agents | `Ruler`, `rulesync` | They write the files of each agent from one source. |
+| Synced files with a drift check | `cruft`, `Copier` | They merge a change into an edited file. This sync refuses the file. |
+| Shared formatters and checks | `treefmt-nix`, `git-hooks.nix` | A project declares its tools. |
 
 ## Steps
 
@@ -304,6 +457,14 @@ Each step is one branch-sized change that leaves the gate green.
    commit, keep `.claude/rules/firmware.md` as the project's own, and
    update `CLAUDE.md` to the convention below. Remove the gate of the
    project, or list the hook in `exclude` and keep it.
+9. **The local override.** Not started. `gate` and `sync-doctrine`
+   read `doctrine.override.<input>` from the git config.
+10. **The gate as a fact, and the removal check.** Not started.
+11. **The `checks` repository.** Created and empty. The formatters and
+    linters come first, then coverage and CRAP.
+
+Do step 8 before step 11. The first project that consumes the doctrine
+tests the design, and each new feature can break every project.
 
 Two steps were added to the first plan and are done:
 
@@ -316,9 +477,9 @@ Two steps were added to the first plan and are done:
 - In the first consuming project, `/commit`, `/review-branch`,
   `/fix-review` and `/branch-cleanup` run from synced files, and a
   full review, fix and cleanup cycle completes on a real branch.
-- `nix run .#gate` there builds `doctrine-drift`, `instruction-paths`
-  and `claude-md-limit` with the checks of the project, and lints the
-  branch.
+- `nix run .#gate` there builds `doctrine-drift`, `doctrine-setup`,
+  `instruction-paths` and `claude-md-limit` with the checks of the
+  project, and lints the branch.
 - `sets/` and `lib/` name no project, company or product, and state
   no project fact: no branch name, shell name or crate name. Whatever
   differs between projects comes from `.claude/project.md`.
@@ -345,23 +506,29 @@ Decisions that wait for the owner:
 2. **History.** The branch has commits that replace earlier ones: the
    first gate, then its rebuild, then the scripts brought to the
    rules. Run `/branch-cleanup` before the merge.
+4. **The row of the `checks` framework.** A row gives finished CRAP
+   scores, or it gives coverage and complexity apart and the framework
+   computes the score. The first is the smaller framework and is what
+   `cargo-crap` gives.
+5. **`treefmt-nix`.** It is one more input in each project. The other
+   way is a short helper of our own, which gives less.
+6. **The first project.** A small project shows the friction soonest.
 
 Findings of the first review that are not fixed:
 
 1. The plan-reference rule of gitlint rejects ordinary wording, such
    as "stage 2 bootloader".
-2. The drift check accepts a fact with no backticks. The commit lint
-   then finds no review base.
-3. The sync writes to the top of the git repository. The checks read
+2. The sync writes to the top of the git repository. The checks read
    the root of the flake. A flake in a subdirectory fails the drift
    check.
-4. `instruction-paths` sees only tracked files. A correct reference
+3. `instruction-paths` sees only tracked files. A correct reference
    to an untracked file fails.
-5. A synced file loses its executable bit. The hook runs through
-   `bash` for that reason.
+4. A synced file loses its executable bit. The settings entry names
+   the interpreter of the hook for that reason.
 
-Work from one consuming project that can be adopted here. Each item
-is a check, and the gate builds a check of a project with no change:
+Work from one consuming project that can be adopted. Each item is a
+check, and the gate builds a check of a project with no change. Items
+1 and 2 go to the `checks` repository. Items 3 and 4 stay here:
 
 1. A check that holds the line coverage of each test row above a
    floor that only moves up.
@@ -372,7 +539,7 @@ is a check, and the gate builds a check of a project with no change:
 4. Rules for Rust dependencies: no publish, a licence allow list, a
    reason beside each exception.
 
-These need the `rust` set, and a set that can add checks.
+Items 3 and 4 need the `rust` set, and a set that can add checks.
 
 ## Not in scope
 
