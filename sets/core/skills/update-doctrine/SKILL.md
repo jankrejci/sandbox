@@ -1,6 +1,6 @@
 ---
 name: update-doctrine
-description: Change a shared skill, rule or gitlint rule while working in a project that syncs it. Makes the change in the doctrine repository's local checkout and brings it into this project to try, without editing the synced copy. Use when a synced file under .claude/ needs to change, or when the user asks to improve a shared skill or rule during other work.
+description: Change a shared skill, rule or gitlint rule while working in a project that syncs it. Makes the change in a checkout or a clone of the doctrine repository and brings it into this project, without editing the synced copy. Use when a synced file under .claude/ needs to change, or when the user asks to improve a shared skill or rule during other work.
 ---
 
 # Update the doctrine
@@ -18,10 +18,14 @@ project. Edit it here; this skill does not apply.
 
 1. The input is the one whose `lib.mkDoctrine` the project's
    `flake.nix` calls. By convention it is named `doctrine`.
-2. You need a local checkout of that repository. Look among the
-   directories you were given access to. If there is none, ask the
-   user where it is, or whether to clone it. Do not edit files in the
-   nix store.
+2. You need a checkout of that repository that you can write to.
+   Look among the directories you were given access to. Do not edit
+   files in the nix store.
+3. If you can reach none, as in a session that sees only this
+   project's checkout, clone the repository from the URL of the input.
+   Put the clone outside this project's checkout, in your home
+   directory. A clone like this ends with the session, so only a
+   pushed branch survives it. If you cannot clone, ask the user.
 
 ## Make the change there
 
@@ -42,6 +46,11 @@ Work in the doctrine checkout as in any other repository. Its own
 
 ## Bring it into this project
 
+There are two ways. Try the change first, and pin the branch when the
+project must keep the change before the doctrine merges it.
+
+### Try it
+
 The override reads committed work only, so commit first.
 
 ```
@@ -49,22 +58,47 @@ nix run .#sync-doctrine --override-input <input> git+file://<absolute path of th
 ```
 
 The changed files are now in this project and take effect at once.
-Go on with the work that needed them. Repeat both parts as often as
-the change needs.
+The project's lock file does not change. Go on with the work that
+needed the change. Repeat both parts as often as the change needs.
 
-While the project runs on an unmerged doctrine branch:
+While the project runs on files that its lock does not name:
 
-- Do not commit the synced changes in this project yet. Its lock file
+- Do not commit the synced changes in this project. Its lock file
   would not match them, and `doctrine-drift` would fail for everyone
   else. Stage by name, as `/commit` says, and leave them out.
-- The `doctrine-drift` step of this project's gate fails until the
-  doctrine branch is merged, because the lock still names the older
-  version. Every other step must pass. Say so in your report.
+- The `doctrine-drift` step of this project's gate fails, because the
+  lock still names the older version. Every other step must pass. Say
+  so in your report.
+
+### Pin the branch
+
+A pin makes the change part of this project: the lock names the
+commit, so every machine and CI get the same files. It needs the
+doctrine branch on the remote.
+
+1. Push the doctrine branch. A push is the user's call, so ask first
+   unless they asked for it. If you work in a clone that ends with
+   the session, say that the change is lost without the push.
+2. Pin the branch in this project:
+
+   ```
+   nix flake lock --override-input <input> <URL of the input, with the branch>
+   nix run .#sync-doctrine
+   ```
+
+3. Run this project's gate. Every step passes now, `doctrine-drift`
+   too.
+4. Commit the lock file and the synced files as one commit of their
+   own.
+
+A rebase of the doctrine branch can remove the pinned commit. Pin
+again after one.
 
 ## Finish
 
 Merging the doctrine branch is the user's decision. Tell them the
-branch name and what changed. Once it is merged and pushed:
+branch name, what changed, and whether this project's lock names the
+branch. Once it is merged and pushed:
 
 ```
 nix flake update <input>
@@ -74,5 +108,6 @@ nix run .#sync-doctrine
 Then commit the lock file and the synced files in this project as one
 commit of their own.
 
-If the user decides against the change, run the plain sync. It
-restores the pinned files.
+If the user decides against the change, run `nix flake update <input>`
+when the lock names the branch, then the plain sync. It restores the
+pinned files.

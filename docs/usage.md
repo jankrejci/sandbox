@@ -330,9 +330,28 @@ this repository and synced into the project to try it:
    `nix flake update doctrine`, sync, and commit the lock file with
    the synced files.
 
+To keep the change in the project before the branch is merged, pin
+the branch in place of step 3:
+
+1. Push the branch of this repository.
+2. In the project, pin it and sync:
+
+   ```
+   nix flake lock --override-input doctrine <URL of the input, with the branch>
+   nix run .#sync-doctrine
+   ```
+
+3. Commit the lock file with the synced files. The gate passes, and
+   CI can fetch the pinned commit.
+
+A rebase of the branch can remove the pinned commit. Pin again after
+one.
+
 One agent can do all of this from the project when it has access to
-the checkout, for example with `claude --add-dir <checkout>`. The
-`update-doctrine` skill holds the procedure.
+the checkout, for example with `claude --add-dir <checkout>`. An agent
+that sees only the checkout of the project, as in a sandbox, clones
+this repository into its home directory and pushes a branch from
+there. The `update-doctrine` skill holds the procedure.
 
 ## Own a synced file
 
