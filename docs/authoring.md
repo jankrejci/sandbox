@@ -6,7 +6,7 @@ adding a rule or a set, or changing the sync and the checks.
 ## Layout
 
 ```
-flake.nix                 the checks, and this repository as its own consumer
+flake.nix                 the lint checks, and this repository as its own consumer
 lib/default.nix           mkDoctrine
 lib/render.sh             copies one set into the tree the sync installs
 lib/sync.py               the sync app, the drift check and the setup check
@@ -21,7 +21,8 @@ sets/<set>/gitlint/       files that go to a project's root
 sets/<set>/set.nix        the scope of the set's rules, and its hooks
 templates/project.md      the project facts template
 examples/minimal/         the smallest consuming flake
-tests/                    one directory per tested part
+tests/default.nix         the tests, as flake checks
+tests/<part>/             one directory per tested part
 ```
 
 ## The one rule for text
