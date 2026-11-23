@@ -32,6 +32,26 @@
         # which also knows the options the wrapper sets.
         gitlint-app = import ./lib/gitlint.nix { inherit pkgs; };
 
+        # Every Python file: the format, the lint rules of `ruff.toml`
+        # and the strict type check.
+        python =
+          pkgs.runCommand "python-check"
+            {
+              nativeBuildInputs = [
+                pkgs.ruff
+                pkgs.mypy
+              ];
+            }
+            ''
+              cd ${self}
+              export RUFF_CACHE_DIR=$TMPDIR/ruff
+              ruff format --check .
+              ruff check .
+              mypy --cache-dir "$TMPDIR/mypy" \
+                lib tests sets/core/hooks sets/core/gitlint/.gitlint-rules/*.py
+              touch $out
+            '';
+
         instruction-checks =
           pkgs.runCommand "instruction-checks-test" { nativeBuildInputs = [ pkgs.python3 ]; }
             ''
