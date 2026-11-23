@@ -1,4 +1,6 @@
 9ffb0489933eabd66b58d331d0c24dabeb7afc7d546106ea32517a6b53565bae  .claude/hooks/gate_invocation.py
+8fd81db3cf92286f6ea26a3e5a55d85d3df100849d33da92cbda21400ac6e965  .claude/skills/branch-cleanup/SKILL.md
+7b945077f0a40d17a67a012d721d87844d5b96b00fd28b692351c326e4dcccd4  .claude/skills/branch-cleanup/reference/rebase-ops.md
 08dee629f1e5bc46282a9324811a8d4165271b165be582f6981a110e0a4370e4  .claude/skills/commit/SKILL.md
 7efc9ae1d1850b5c02c38c4e7c5ddd6dc7a0f367233e09b61dc7498c32b26e86  .claude/skills/fix-review/SKILL.md
 3758020a835f637d1a999db5d0eb6f78bc42f1e37b0e898b5f4bded51f1c1339  .claude/skills/review-branch/SKILL.md
