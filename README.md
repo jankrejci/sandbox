@@ -59,7 +59,7 @@ to come; the plan is in `docs/plan/shared-doctrine.md`.
 
 ```
 nix run .#gate      # every check and the commit lint, in one run
-nix fmt             # format the nix files
+nix fmt             # run the formatters and linters
 ```
 
 ## Licence

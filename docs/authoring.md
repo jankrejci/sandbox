@@ -6,7 +6,7 @@ adding a rule or a set, or changing the sync and the checks.
 ## Layout
 
 ```
-flake.nix                 the lint checks, and this repository as its own consumer
+flake.nix                 the tools of `nix fmt`, and this repository as its own consumer
 lib/default.nix           mkDoctrine
 lib/render.sh             copies one set into the tree the sync installs
 lib/sync.py               the sync app, the drift check and the setup check
@@ -162,8 +162,8 @@ rule could reject something it must accept.
 | `hook` | The hook on commands it must pass and refuse. |
 | `example` | The sync on a copy of `examples/minimal/`, through that flake's own outputs. |
 | `doctrine-drift`, `doctrine-setup`, `instruction-paths`, `claude-md-limit` | This repository as a consumer of itself. |
-| `nixfmt`, `shellcheck` | Every nix and shell file. |
-| `python` | Every Python file under `lib/` and `tests/`: the format, the lint rules of `ruff.toml` and the strict type check. |
+| `treefmt` | Every nix, shell and Python file: `nixfmt`, `shellcheck`, and the format and the lint rules of `ruff.toml`. The check comes from the `checks` repository. |
+| `mypy` | The strict type check of every Python file under `lib/` and `tests/`. |
 
 `nix run .#gate` builds all of them. A change to `lib/` comes with a
 case in the matching test.

@@ -36,7 +36,7 @@ The sync stops on a copy edited by hand.
 ## Verify
 
 ```
-nix fmt                # format the nix files
+nix fmt                # run the formatters and linters
 nix run .#gate         # every check and the commit lint; must pass before a commit
 ```
 
