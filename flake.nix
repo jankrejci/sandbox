@@ -74,7 +74,37 @@
           # The real sets render into one tree without a clash.
           doctrine-files = (doctrineFor pkgs).files;
 
-          # The sync and the drift check, run on a scratch project with
+          # The example project, called the way an outside flake would be.
+          example =
+            let
+              outputs = (import ./examples/minimal/flake.nix).outputs {
+                self = { };
+                inherit nixpkgs;
+                doctrine = self;
+              };
+              system = pkgs.stdenv.hostPlatform.system;
+              apps = outputs.apps.${system};
+              checks = outputs.checks.${system};
+            in
+            # The drift check cannot pass before a sync, so it is only
+            # evaluated; the sync below shows the files it would compare.
+            builtins.seq checks.doctrine-drift.drvPath (
+              pkgs.runCommand "example-test" { } ''
+                cp -r ${./examples/minimal} project
+                chmod -R u+w project
+                ${apps.sync-doctrine.program} "$PWD/project"
+                test -f project/.claude/skills/commit/SKILL.md
+                test -f project/.gitlint
+                ${apps.sync-doctrine.program} "$PWD/project" | grep -q "0 written, 0 removed"
+                grep -qF '/bin/python3.14 \"$CLAUDE_PROJECT_DIR/.claude/hooks/gate_invocation.py' project/.claude/settings.json
+                test -x ${apps.gitlint.program}
+                test -x ${apps.gate.program}
+                test -e ${checks.instruction-paths} -a -e ${checks.claude-md-limit}
+                touch $out
+              ''
+            );
+
+          # The sync and its two checks, run on scratch projects with
           # fixture sets.
           doctrine-sync =
             let
