@@ -1,0 +1,7 @@
+lib/sync: Refuse to overwrite a hand-edited file
+
+- a synced file the project changed by hand was replaced without a
+  word, so a local fix vanished on the next bump
+- the sync now stops and names the file
+
+Co-Authored-By: Claude <noreply@anthropic.com>

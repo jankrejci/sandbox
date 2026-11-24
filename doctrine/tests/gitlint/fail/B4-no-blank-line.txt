@@ -1,0 +1,2 @@
+docs: Describe the sync manifest
+- the manifest lists each file the sync wrote

@@ -1,0 +1,25 @@
+# Run the gate on every pull request and on every push to main.
+name: gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The commit lint reads every commit from the review base to
+          # HEAD.
+          fetch-depth: 0
+          # A pull request is checked out as a merge commit by default,
+          # and the lint would read its title as one of the branch.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: cachix/install-nix-action@v31
+      - run: nix run .#gate

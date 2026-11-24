@@ -1,0 +1,1 @@
+Follow `docs/guide.md`.

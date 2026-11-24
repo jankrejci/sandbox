@@ -1,0 +1,1 @@
+docs: chore: Describe the sync manifest

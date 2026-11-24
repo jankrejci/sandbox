@@ -1,0 +1,1 @@
+docs: Describe the sync manifest (wip!)
