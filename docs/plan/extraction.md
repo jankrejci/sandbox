@@ -16,13 +16,9 @@ Delete this file when the work lands.
   first commit, so there is no verbatim baseline and no rename step.
 - **Licence.** Still open. Nothing is pushed to a public remote before
   `README.md` records the answer and the licence file is added.
-- **The skills flake comes first.** `~/projects/skills` holds the shared
-  commit, review and gitlint doctrine. This repository imports it as a
-  flake input and syncs it into `.claude/` once `lib.mkDoctrine` exists
-  there. Until then the commit skill, the project facts and the gitlint
-  rules are untracked copies in the worktree, taken from that
-  repository at `201e41a`, because the sync stops on a tracked file it
-  did not write.
+- **The skills live here.** The shared commit, review and gitlint
+  doctrine is in this repository under `doctrine/`. The plan for it is
+  `docs/plan/framework.md`.
 
 ## Reference
 
@@ -172,8 +168,8 @@ Each step leaves `nix flake check` green.
    the commit body.
 4. **Docs and example.** Done. `docs/SANDBOX.md`, `agents/sandbox-escape.md`
    and `examples/minimal`. Every path the doc names must exist.
-5. **Import the skills flake.** Add the input, call `mkDoctrine`, sync,
-   and delete the untracked copies first.
+5. **The skills.** Replaced by `docs/plan/framework.md`: the skills
+   live in this repository and reach a session through the sandbox.
 6. **Consume from vetroplach.** Add the input, call `mkSandbox`, add a
    short section to its `CLAUDE.md`, run the escape battery there, and
    run one supervised session that builds the firmware and runs the

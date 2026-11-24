@@ -194,24 +194,27 @@ moves files.
 
 ## Steps
 
-Each step leaves `nix flake check` green.
+Each step leaves the gate green.
 
-1. **The module and the agent files.** Add `flake-module.nix`, a
-   module for each set and the build of the agent files. Remove the
-   sync. The skills read the facts from the rule.
-2. **The bind.** `mkSandbox` takes the agent files and the hook
+1. **The module and the agent files.** Done. `flake-module.nix`, a
+   module for each set and the build of the agent files. The sync is
+   removed. The skills read the facts from the rule.
+2. **The bind.** Done. `mkSandbox` takes the agent files and the hook
    entries for Claude Code. The sandbox binds the two directories.
-3. **This repository as a user.** The root flake imports the module.
-   The formatters run on the whole tree. Add a root `CLAUDE.md`.
-4. **The dev shell and the example.** Add the shell. Rewrite
-   `examples/minimal` and build it in a check.
-5. **A first session.** Start `claude` from the shell here. Settle
-   the first two items of "Not verified".
-6. **`--with`.** Bind a second checkout, and run the escape battery
-   with the flag.
-7. **Documents.** Rewrite `README.md`, the usage guide and the
-   authoring guide. Rewrite the skill `update-doctrine` for `--with`.
-8. **Move the sandbox files** under `sandbox/`.
+   The hardening check asserts the binds. The escape battery did not
+   run after this change.
+3. **This repository as a user.** Done. The root flake imports the
+   module. The formatters run on the whole tree, except the two
+   Python programs of the sandbox.
+4. **The dev shell and the example.** Done.
+5. **Documents.** Done for `README.md`, `docs/usage.md` and
+   `docs/authoring.md`.
+6. **A first session.** Start `claude` from the shell here. Run the
+   escape battery. Settle the first item of "Not verified".
+7. **`--with`.** Bind a second checkout, and run the escape battery
+   with the flag. Rewrite the skill `update-doctrine` for the flag.
+8. **Move the sandbox files** under `sandbox/`. Bring the two Python
+   programs of the sandbox under `ruff` and `mypy`.
 9. **Consume from vetroplach.** Remove its copies of the skills and
    of the gitlint files. Run the escape battery and one supervised
    session there.
@@ -234,6 +237,6 @@ Each step leaves `nix flake check` green.
   Code does not match its globs against the files of the project, the
   sandbox binds those rules onto `.claude/rules/` of the checkout
   inside the namespace.
-- A hook in `--settings`. If the hook does not run from there, the
-  sandbox binds a settings file with the hook into the agent state.
+- A hook in `--settings` ran in a session outside the sandbox. It did
+  not run in a sandbox session yet.
 - The gate inside a sandbox session on a large build.

@@ -1,69 +1,101 @@
 # sandbox
 
-A bubblewrap sandbox that runs a coding agent with its permission
-prompts off, as a flake a project imports. The namespace is the
-protection: the session sees its checkout, a private home and a
-read-only `/nix`, and reaches the network only through one allowlist
-proxy that logs every request.
+A framework for projects that a coding agent works on, as one flake
+module. It has two parts:
 
-The threat model and the runbook are in
-[`docs/SANDBOX.md`](docs/SANDBOX.md).
+- A bubblewrap sandbox that runs the agent with its permission prompts
+  off. The session sees its checkout, a private home and a read-only
+  `/nix`. It reaches the network only through one allowlist proxy
+  that logs each request.
+- The skills, the rules, the commit lint, the gate and the formatter
+  setup that each session and each project gets.
+
+| Document | Content |
+|---|---|
+| [`docs/usage.md`](docs/usage.md) | How a project uses the module. |
+| [`docs/SANDBOX.md`](docs/SANDBOX.md) | The threat model and the runbook of the sandbox. |
+| [`docs/authoring.md`](docs/authoring.md) | How to change this repository. |
 
 ## Use
 
 ```nix
 {
-  inputs.sandbox.url = "github:jankrejci/sandbox";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    sandbox.url = "github:jankrejci/sandbox";
+  };
 
-  outputs = { nixpkgs, sandbox, ... }:
-    let
-      system = "x86_64-linux";
-      agent = sandbox.lib.mkSandbox {
-        pkgs = nixpkgs.legacyPackages.${system};
-        name = "my-agent";
-        allowedHosts = [ "api.github.com" ];
-        gitHost = "github.com";
-        credentials = [
-          {
-            name = "github";
-            host = "github.com";
-            git = true;       # git answers with the token
-            env = "GH_TOKEN"; # and the gh client reads it
-            write = true;     # a second token, bound by --write
-          }
-        ];
+  outputs =
+    inputs:
+    inputs.flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [
+        inputs.sandbox.flakeModules.default
+        inputs.sandbox.flakeModules.python # a shared set
+        ./nix/agent.nix # the additions of the project
+      ];
+      systems = [ "x86_64-linux" ];
+
+      perSystem = {
+        agent = {
+          name = "my-agent";
+          facts = {
+            reviewBase = "origin/main";
+            titlePrefixes = [ "docs" "flake" ];
+          };
+          sandbox = {
+            allowedHosts = [ "api.github.com" ];
+            gitHost = "github.com";
+            credentials = [
+              {
+                name = "github";
+                host = "github.com";
+                git = true; # git answers with the token
+                env = "GH_TOKEN"; # and the gh client reads it
+                write = true; # a second token, bound by --write
+              }
+            ];
+          };
+        };
+        treefmt.programs.nixfmt.enable = true;
       };
-    in
-    {
-      apps.${system} = agent.apps;
-      checks.${system} = agent.checks;
     };
 }
 ```
 
 ```
-nix run .#claude            # Claude Code, permission prompts off
-nix run .#codex             # Codex, approvals off
-nix run .#escape-test       # the escape battery, inside the same sandbox
-nix run .#claude -- --write # bind the write tokens for this session
-nix run .#claude -- --board # reach a board plugged into this machine
+nix develop        # a shell with the commands below
+claude             # Claude Code in the sandbox, with the shared skills
+claude --write     # bind the write tokens for this session
+claude --board     # reach a board plugged into this machine
+codex              # Codex in the sandbox
+gate               # each check and the commit lint in one run
+escape-test        # the escape battery, inside the same sandbox
+nix fmt            # the formatters of the project
 ```
 
-Every parameter has a default, so `mkSandbox { inherit pkgs; }` is a
-working sandbox that reaches the agent, the nix cache and crates.io.
-The runbook lists every parameter and the shape of a credential.
-GitLab, Atlassian or any other service is one more entry in
-`credentials`. [`examples/minimal`](examples/minimal/flake.nix) is the
-smallest consumer.
+Each command is also a flake app, such as `nix run .#claude`.
+
+A shared set and the additions of a project are modules that set the
+same options, so a project adds a skill, a rule, a hook, a check or a
+host in the shape that the framework uses.
+[`examples/minimal`](examples/minimal/flake.nix) is the smallest
+project.
+
+A project without `flake-parts` can call `lib.mkSandbox` and gets the
+sandbox alone. `docs/SANDBOX.md` lists its parameters.
 
 ## Status
 
 The sandbox is written and passes its own gates. On one machine the
-escape battery reports no escape on a plain clone, a clone with a
-submodule and a bare repository with worktrees, run as the operator and
-as a dedicated user. No project consumes it yet, and no agent session
-has run in it. The remaining work is in
-[`docs/plan/extraction.md`](docs/plan/extraction.md).
+escape battery reported no escape on a plain clone, a clone with a
+submodule and a bare repository with worktrees, as the operator and
+as a dedicated user. That run was before the sandbox learned to bind
+the skills and the rules.
+
+This repository uses its own module. No other project uses it yet,
+and no agent session ran in the sandbox. The remaining work is in
+[`docs/plan/framework.md`](docs/plan/framework.md).
 
 ## Licence
 
@@ -73,13 +105,12 @@ the licence file belong in this section.
 ## Development
 
 ```
-nix flake check    # the sandbox gates, nixfmt and pyflakes
-nix fmt            # format the .nix files
-nix develop        # shell with gitlint, nixfmt and shellcheck
+nix develop        # the dev shell of a project, for this repository
+nix fmt            # run the formatters and linters
+nix run .#gate     # each check and the commit lint
 ```
 
-The shell scripts in `scripts/` are fragments that `lib/` assembles
-into programs, so their shellcheck gate is the build of each program,
-which `nix flake check` runs.
+The shell scripts in `scripts/` are fragments that `lib/` joins into
+programs. The build of each program runs shellcheck on its text.
 
 Linux only: bubblewrap has no macOS port.
