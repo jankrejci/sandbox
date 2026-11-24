@@ -77,15 +77,11 @@ choose_user() {
     log ok "the overlay runs the sandbox as $sandboxUser"
     return 0
   fi
-  if ! answer=$(ask "Type the user to run the sandbox as, or - to run it as $(id -un) [$defaultUser]: "); then
+  if ! answer=$(ask "Type the user to run the sandbox as [$defaultUser]: "); then
     log todo "the sandbox runs as $(id -un). Set user in ~/$overlayFile to run it as an unprivileged user."
     return 0
   fi
   answer=${answer:-$defaultUser}
-  if [ "$answer" = - ]; then
-    log todo "the sandbox runs as $(id -un), as you asked."
-    return 0
-  fi
   [[ "$answer" =~ ^[a-z_][a-z0-9_-]*$ ]] \
     || die "$answer is not a user name. Start the launcher again and type a user name."
   set_overlay_user "$answer"

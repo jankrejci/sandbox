@@ -257,7 +257,8 @@ Run `nix run .#claude` in the checkout. The onboarding prints one line
 per step and asks for what it can write itself:
 
 1. **The user.** It offers `defaultUser` and writes the answer into the
-   overlay. Type `-` to run as yourself.
+   overlay, so it asks once. Type your own user name to run as
+   yourself. To choose again, change `user` in the overlay.
 2. **Each credential.** It shows the credential's `help` line, asks
    for the token and writes it under `~/.config/<name>/credentials/`.
    Press Enter to skip one; the next start asks again. See
