@@ -5,4 +5,4 @@ select = ["E", "F", "I", "UP", "B", "SIM", "N", "ANN", "RUF", "PL", "C4", "PTH",
 
 [lint.per-file-ignores]
 # A test compares against the literal value it expects.
-"tests/**" = ["PLR2004"]
+"doctrine/tests/**" = ["PLR2004"]

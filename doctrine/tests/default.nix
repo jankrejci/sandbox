@@ -1,11 +1,6 @@
-# The tests of this repository, as flake checks. Each one runs a part
-# of `lib/` or `sets/` on fixtures or on a scratch project.
-{
-  pkgs,
-  nixpkgs,
-  # This flake, as a project that consumes it would see it.
-  doctrine,
-}:
+# The tests of the doctrine, as flake checks. Each one runs a part of
+# `lib/` or `sets/` on fixtures or on a scratch project.
+{ pkgs }:
 let
   # test <name> <inputs> <environment> <script>: a check that passes
   # when the script does.
@@ -15,6 +10,11 @@ let
       ${script}
       touch $out
     '';
+
+  gitlint = import ../lib/gitlint.nix {
+    inherit pkgs;
+    reviewBase = "main";
+  };
 in
 {
   gitlint-rules = test "gitlint-rules" [ pkgs.git pkgs.gitlint ] { } ''
@@ -23,8 +23,8 @@ in
 
   # The gitlint app on a scratch repository, with each source of the
   # review base.
-  gitlint-app = test "gitlint-app" [ pkgs.git pkgs.gitlint ] { } ''
-    bash ${./.}/gitlint/app.sh ${../lib/gitlint.sh} ${../sets/core/gitlint}
+  gitlint-app = test "gitlint-app" [ pkgs.git ] { } ''
+    bash ${./.}/gitlint/app.sh ${pkgs.lib.getExe gitlint}
   '';
 
   instruction-checks = test "instruction-checks" [ pkgs.python3 ] { } ''
@@ -34,15 +34,14 @@ in
   # The gate on a scratch repository with a stand-in for nix.
   gate =
     let
-      withStep = doctrine.lib.mkDoctrine {
-        inherit pkgs;
-        root = ../.;
-        gate.steps.extra = "true";
+      withStep = import ../lib/gate.nix {
+        inherit pkgs gitlint;
+        steps.extra = "true";
       };
     in
     test "gate" [ pkgs.git pkgs.python3 ] { GATE_LIB = ../lib; } ''
       python3 -m unittest discover --start-directory ${./gate}
-      test -x ${withStep.apps.gate.program}
+      test -x ${pkgs.lib.getExe withStep}
     '';
 
   # The gate hook on the commands it must pass and refuse.
@@ -50,77 +49,55 @@ in
     python3 -m unittest discover --start-directory ${./hook}
   '';
 
-  # The sync and its two checks, run on scratch projects with fixture
-  # sets.
-  doctrine-sync =
+  # The agent files: a skill, a rule with paths, a rule without, and
+  # the facts.
+  files =
     let
-      mkDoctrine = import ../lib { setsDir = ./doctrine/sets; };
+      skill = pkgs.writeTextDir "SKILL.md" "A skill.\n";
+      rule = pkgs.writeText "rule.md" "# A rule\n";
       mk =
         args:
-        mkDoctrine (
+        import ../lib/files.nix (
           {
             inherit pkgs;
-            root = ../.;
+            skills.sample = skill;
+            rules = {
+              scoped = {
+                source = rule;
+                paths = [ "src/**/*.x" ];
+              };
+              everywhere = {
+                source = rule;
+                paths = [ ];
+              };
+            };
+            facts = {
+              reviewBase = "origin/main";
+              absorb = "git absorb";
+              titlePrefixes = [
+                "one"
+                "two"
+              ];
+              architectureDocs = null;
+            };
           }
           // args
         );
-      a = mk {
-        sets = {
-          scoped = { };
-          required.paths = [ "fw/**/*.x" ];
-        };
-      };
-      b = mk { };
-      owned = mk { exclude = [ ".claude/rules/general.md" ]; };
-      rejected = result: !(builtins.tryEval result.files.outPath).success;
+      files = mk { };
+      rejected = result: !(builtins.tryEval result.outPath).success;
     in
     assert rejected (mk {
-      sets.unknown = { };
+      rules.project = {
+        source = rule;
+        paths = [ ];
+      };
     });
-    assert rejected (mk {
-      sets.required = { };
-    });
-    assert rejected (mk {
-      sets.scoped.path = [ ];
-    });
-    assert rejected (mk {
-      gate.devshell = "default";
-    });
-    test "doctrine-sync" [ pkgs.python3 ] { } ''
-      test ! -e ${owned.files}/.claude/rules/general.md
-      test -e ${owned.files}/.gitlint
-      bash ${./.}/doctrine/run.sh \
-        ${../lib/sync.py} ${../templates/project.md} \
-        ${a.apps.sync-doctrine.program} ${b.apps.sync-doctrine.program} \
-        ${owned.apps.sync-doctrine.program} \
-        ${a.files} ${b.files} ${owned.files}
+    test "files" [ ] { } ''
+      test -f ${files}/skills/sample/SKILL.md
+      test "$(head -n 3 ${files}/rules/scoped.md | tr '\n' '|')" = '---|paths:|  - "src/**/*.x"|'
+      test "$(head -n 1 ${files}/rules/everywhere.md)" = "# A rule"
+      grep -qF -- '- Review base: `origin/main`' ${files}/rules/project.md
+      grep -qF -- '- Title prefixes: `one`, `two`' ${files}/rules/project.md
+      grep -qF -- '- Architecture docs: none' ${files}/rules/project.md
     '';
-
-  # The example project, called the way an outside flake would be.
-  example =
-    let
-      outputs = (import ../examples/minimal/flake.nix).outputs {
-        self = { };
-        inherit nixpkgs doctrine;
-      };
-      system = pkgs.stdenv.hostPlatform.system;
-      apps = outputs.apps.${system};
-      checks = outputs.checks.${system};
-    in
-    # The drift check cannot pass before a sync, so it is only
-    # evaluated; the sync below shows the files it would compare.
-    builtins.seq checks.doctrine-drift.drvPath (
-      test "example" [ ] { } ''
-        cp -r ${../examples/minimal} project
-        chmod -R u+w project
-        ${apps.sync-doctrine.program} "$PWD/project"
-        test -f project/.claude/skills/commit/SKILL.md
-        test -f project/.gitlint
-        ${apps.sync-doctrine.program} "$PWD/project" | grep -q "0 written, 0 removed"
-        grep -qF '/bin/python3.14 \"$CLAUDE_PROJECT_DIR/.claude/hooks/gate_invocation.py' project/.claude/settings.json
-        test -x ${apps.gitlint.program}
-        test -x ${apps.gate.program}
-        test -e ${checks.instruction-paths} -a -e ${checks.claude-md-limit}
-      ''
-    );
 }

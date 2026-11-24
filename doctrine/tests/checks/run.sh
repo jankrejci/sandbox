@@ -4,7 +4,7 @@
 # Usage: run.sh <lib-dir> <fixtures-dir>
 set -euo pipefail
 
-# shellcheck source=tests/expect.sh
+# shellcheck source=doctrine/tests/expect.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../expect.sh"
 
 test_paths() {

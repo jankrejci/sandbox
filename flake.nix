@@ -1,18 +1,28 @@
-# The agent sandbox flake: a bubblewrap sandbox that runs a coding agent
-# with its permission prompts off, exported as a library a project
-# imports and calls once.
+# The framework flake: the sandbox that runs a coding agent with its
+# permission prompts off, and the skills, rules and checks every session
+# in it gets. A project imports one module:
 #
-#   sandbox.lib.mkSandbox { inherit pkgs; name = "my-agent"; ... }
-#   # => { apps = { claude, codex, escape-test }; checks = { ... }; }
+#   imports = [ inputs.sandbox.flakeModules.default ];
 #
-# The parameters are in lib/default.nix and the threat model is in
-# docs/SANDBOX.md. The apps and checks this flake has itself are the
-# sandbox with every parameter at its default.
+# flake-module.nix holds the options. The sandbox alone is
+# `lib.mkSandbox`, whose parameters are in lib/default.nix and whose
+# threat model is docs/SANDBOX.md. This flake imports its own module,
+# so its apps, checks and dev shell are those of a project.
 {
-  description = "Bubblewrap sandbox for coding agents, as an importable flake";
+  description = "A sandbox for coding agents with shared skills, rules and checks, as a flake module";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+    flake-parts = {
+      url = "github:hercules-ci/flake-parts";
+      inputs.nixpkgs-lib.follows = "nixpkgs";
+    };
+
+    treefmt-nix = {
+      url = "github:numtide/treefmt-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
 
     # The agents, each on the nixpkgs pin its own flake tests against,
     # so a nixpkgs bump here cannot break an agent release.
@@ -21,20 +31,15 @@
   };
 
   outputs =
-    {
+    inputs@{
       self,
       nixpkgs,
+      flake-parts,
+      treefmt-nix,
       claude-code-nix,
       codex-cli-nix,
     }:
     let
-      # bubblewrap is Linux only, so no darwin system is listed.
-      systems = [
-        "x86_64-linux"
-        "aarch64-linux"
-      ];
-      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
-
       # The agents come from this flake's own inputs, at the system of
       # the pkgs the consumer passes.
       mkSandbox =
@@ -47,16 +52,25 @@
           codexCli = codex-cli-nix.packages.${system}.default;
         } args;
 
-      default = forAllSystems (pkgs: mkSandbox { inherit pkgs; });
+      flakeModules = {
+        default = import ./flake-module.nix { inherit mkSandbox treefmt-nix; };
+        comments = ./doctrine/sets/comments/module.nix;
+        python = ./doctrine/sets/python/module.nix;
+        shell = ./doctrine/sets/shell/module.nix;
+      };
 
       # The example flake, evaluated against this tree in place of its
-      # pinned input, so `nix flake check` here builds what a consumer
-      # of the example would.
-      example = (import ./examples/minimal/flake.nix).outputs {
-        self = example;
-        inherit nixpkgs;
+      # pinned input, so the checks here build what a consumer of the
+      # example would.
+      exampleInputs = {
+        inherit nixpkgs flake-parts;
         sandbox = self;
+        self = example // {
+          outPath = ./examples/minimal;
+          inputs = exampleInputs;
+        };
       };
+      example = (import ./examples/minimal/flake.nix).outputs exampleInputs;
 
       # A sandbox with every parameter set, so each one is evaluated,
       # validated and built into a program on every check.
@@ -118,69 +132,104 @@
           };
         };
     in
-    {
-      lib = { inherit mkSandbox; };
+    flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [
+        flakeModules.default
+        flakeModules.comments
+        flakeModules.python
+        flakeModules.shell
+      ];
 
-      apps = forAllSystems (pkgs: default.${pkgs.stdenv.hostPlatform.system}.apps);
+      # bubblewrap is Linux only, so no darwin system is listed.
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
 
-      checks = forAllSystems (
-        pkgs:
+      flake = {
+        lib = { inherit mkSandbox; };
+        inherit flakeModules;
+      };
+
+      perSystem =
+        { pkgs, system, ... }:
         let
-          inherit (pkgs.lib) fileset;
-
-          # Each gate reads only the files it lints, so its hash does
-          # not churn when an unrelated file changes.
-          sourceOf =
-            ext:
-            fileset.toSource {
-              root = ./.;
-              fileset = fileset.fileFilter (file: file.hasExt ext) ./.;
-            };
+          inherit (pkgs) lib;
+          prefixed = prefix: lib.mapAttrs' (name: lib.nameValuePair "${prefix}-${name}");
         in
-        default.${pkgs.stdenv.hostPlatform.system}.checks
-        // pkgs.lib.mapAttrs' (n: v: pkgs.lib.nameValuePair "full-${n}" v) (everyParameter pkgs).checks
-        // pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") (
-          pkgs.lib.mapAttrs' (n: v: pkgs.lib.nameValuePair "example-${n}" v) example.checks.x86_64-linux
-        )
-        // {
-          # nixfmt over every .nix file, matching `nix fmt`.
-          nixfmt =
-            pkgs.runCommand "nixfmt-check"
-              {
-                nativeBuildInputs = [ pkgs.nixfmt ];
-              }
-              ''
-                find ${sourceOf "nix"} -name '*.nix' -print0 | xargs -0 nixfmt --check
+        {
+          agent = {
+            facts = {
+              reviewBase = "origin/main";
+              titlePrefixes = [
+                "ci"
+                "docs"
+                "doctrine"
+                "examples"
+                "flake"
+                "gitlint"
+                "lib"
+                "prompts"
+                "rules"
+                "scripts"
+                "skills"
+                "tests"
+              ];
+            };
+            rules.comments.paths = [
+              "**/*.nix"
+              "**/*.sh"
+              "**/*.py"
+            ];
+          };
+
+          # The two sandbox programs in Python predate the python rule
+          # and keep their own layout, so ruff leaves them and pyflakes
+          # reads them below.
+          treefmt.programs = {
+            nixfmt.enable = true;
+            ruff-format = {
+              enable = true;
+              excludes = [ "scripts/*.py" ];
+            };
+            ruff-check = {
+              enable = true;
+              excludes = [ "scripts/*.py" ];
+            };
+            shellcheck = {
+              enable = true;
+              external-sources = true;
+              # The sandbox scripts are fragments that lib/ joins into
+              # programs, and the build of each program lints its text.
+              excludes = [
+                "scripts/*.sh"
+                "tests/hardening.sh"
+              ];
+            };
+          };
+
+          checks =
+            prefixed "full" (everyParameter pkgs).checks
+            // lib.optionalAttrs (system == "x86_64-linux") (prefixed "example" example.checks.x86_64-linux)
+            // {
+              # The strict type check of every Python file. It reads
+              # whole programs, so it is a check of its own and no
+              # linter of one file.
+              mypy = pkgs.runCommand "mypy-check" { nativeBuildInputs = [ pkgs.mypy ]; } ''
+                cd ${./doctrine}
+                mypy --config-file ${./mypy.ini} --cache-dir "$TMPDIR/mypy" \
+                  lib tests sets/core/hooks sets/core/gitlint/.gitlint-rules/*.py
                 touch $out
               '';
 
-          # pyflakes over the two python programs. The shell scripts are
-          # fragments a nix expression assembles, so their shellcheck
-          # gate is the agent-programs check, which builds each whole
-          # program.
-          pyflakes =
-            pkgs.runCommand "pyflakes-check"
-              {
-                nativeBuildInputs = [ pkgs.python3Packages.pyflakes ];
-              }
-              ''
-                find ${sourceOf "py"} -name '*.py' -print0 | xargs -0 pyflakes
-                touch $out
-              '';
-        }
-      );
-
-      # `nix fmt` entry point, matching the nixfmt check.
-      formatter = forAllSystems (pkgs: pkgs.nixfmt-tree);
-
-      devShells = forAllSystems (pkgs: {
-        default = pkgs.mkShell {
-          packages = [
-            pkgs.gitlint
-            pkgs.nixfmt
-            pkgs.shellcheck
-          ];
+              pyflakes =
+                pkgs.runCommand "pyflakes-check" { nativeBuildInputs = [ pkgs.python3Packages.pyflakes ]; }
+                  ''
+                    pyflakes ${./scripts}/*.py
+                    touch $out
+                  '';
+            }
+            // import ./doctrine/tests { inherit pkgs; };
         };
-      });
     };
 }
