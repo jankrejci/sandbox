@@ -289,7 +289,7 @@ nix run .#onboarding -- --cleanup
 ```
 
 The cleanup prints what it removes and what it keeps, and asks for the
-name of the sandbox before it removes anything. It removes the
+name of the sandbox as the confirmation. It removes the
 overlay, the tokens, the login of each agent, and the private home of
 each checkout with its transcripts and memory. It takes the access of
 the sandbox group from this checkout and from its git directory. It

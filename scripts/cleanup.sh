@@ -73,7 +73,8 @@ cleanup() {
     echo "  the user $user, its group, the sudo rule, and the entry that lets $group pass through $HOME"
     echo "  the access of $group to any other checkout"
   fi
-  read -r -p "Type $name to go on: " answer < /dev/tty
+  echo
+  read -r -p "Remove all of this? Type the word $name to confirm, or press Enter to cancel: " answer < /dev/tty
   [ "$answer" = "$name" ] || die "Nothing was removed."
 
   for tree in "${trees[@]}"; do
