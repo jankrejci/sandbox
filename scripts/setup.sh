@@ -78,7 +78,9 @@ fi
 
 # What every checkout's next session reads from the state of an agent.
 readOnly=()
-while IFS=$'\t' read -r agentStateDir agentLogin agentReadOnlyPaths; do
+# The table is read on a descriptor of its own, so a login keeps the
+# terminal as its input.
+while IFS=$'\t' read -r -u 3 agentStateDir agentLogin agentReadOnlyPaths; do
   # The agent's login is made by the operator, so the file is the
   # operator's and the sandbox user can read it and cannot replace it.
   if [ "$agentLogin" != - ]; then
@@ -114,7 +116,7 @@ while IFS=$'\t' read -r agentStateDir agentLogin agentReadOnlyPaths; do
       esac
     )
   done
-done < "$agentTable"
+done 3< "$agentTable"
 
 top=$(checkout_top)
 clone_submodules "$top"

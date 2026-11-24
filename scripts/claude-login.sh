@@ -17,7 +17,7 @@ if [ -s "$file" ] \
   exit 0
 fi
 if [ ! -t 0 ] || [ ! -t 1 ]; then
-  echo "  todo there is no terminal, so the launcher cannot make the Claude token. Use /login in the session."
+  echo "  todo there is no terminal, so the onboarding cannot make the Claude token. Use /login in the session."
   exit 0
 fi
 
