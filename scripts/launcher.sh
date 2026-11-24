@@ -24,7 +24,7 @@ if [ "$runOnboarding" -eq 1 ]; then
     "$onboarding"
   fi
 elif [ ! -e "$HOME/$overlayFile" ]; then
-  die "The $name sandbox is not set up on this host. $notReady"
+  die "The sandbox is not set up on this host: ~/$overlayFile is missing. $notReady"
 fi
 
 overlay=$(python3 "$overlayReader" "$HOME/$overlayFile" "$tmpMaxMb" "$shmMaxMb")

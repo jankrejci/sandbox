@@ -553,7 +553,6 @@ let
           ])
           (
             ''
-              name=${escapeShellArg name}
               overlayFile=${escapeShellArg layout.overlayFile}
               overlayReader=${../scripts/read-overlay.py}
               tmpMaxMb=${toString sizes.tmpfsSizeMiB}

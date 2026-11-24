@@ -42,7 +42,7 @@ if [ ! -e "$HOME/$overlayFile" ]; then
   (
     umask 027
     cat > "$next" << TEMPLATE
-# The $name sandbox overlay. It can lower a limit and name the user,
+# The overlay of the sandbox $name. It can lower a limit and name the user,
 # and nothing else.
 #
 # user = "$defaultUser"         # run the sandbox as this user

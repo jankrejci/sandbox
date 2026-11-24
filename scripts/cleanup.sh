@@ -54,10 +54,10 @@ cleanup() {
   for lock in "$HOME/$dataDir"/profiles/*/lock; do
     [ -e "$lock" ] || continue
     flock -n "$lock" true \
-      || die "A session is running: ${lock%/lock}. Stop every session of the $name sandbox, then run the cleanup again."
+      || die "A session is running: ${lock%/lock}. Stop every session of the sandbox, then run the cleanup again."
   done
 
-  echo "The cleanup of the $name sandbox removes:"
+  echo "The cleanup removes:"
   echo "  ~/$configDir  (the overlay and the tokens)"
   echo "  ~/$writeConfigDir  (the write tokens)"
   echo "  ~/$dataDir  (the login of each agent, and the private home of every checkout with its transcripts and memory)"
@@ -80,7 +80,7 @@ cleanup() {
   for tree in "${trees[@]}"; do
     remove_tree "$user" "$tree"
   done
-  echo "  made the state of the $name sandbox under $HOME is removed"
+  echo "  made the state of the sandbox under $HOME is removed"
 
   if [ -z "$group" ] || [ "$group" = "$own" ]; then
     return 0
