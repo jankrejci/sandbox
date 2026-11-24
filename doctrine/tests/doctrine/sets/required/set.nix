@@ -1,3 +1,0 @@
-{
-  requirePaths = true;
-}
