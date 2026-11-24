@@ -165,7 +165,8 @@ in
         name = "${name}-claude-login";
         runtimeInputs = with pkgs; [
           coreutils
-          gnugrep
+          gawk
+          gnused
           util-linux
         ];
         text = ''
