@@ -271,7 +271,7 @@ if [ -t 0 ] && [ -t 1 ]; then
 fi
 case "${1:-}" in
   setup)
-    printf '=== %s onboarding ===\n' "$name"
+    printf '=== %s: setup on the host ===\n' "$name"
     choose_user
     check_user
     ensure_credentials "$configDir" all
