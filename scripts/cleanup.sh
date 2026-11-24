@@ -21,13 +21,22 @@ remove_tree() {
 
 cleanup() {
   local top common user='' group='' own overlay key value lock answer foreign
+  local tree access=0 index
   local trees=(
-    "$HOME/$configDir"
-    "$HOME/$writeConfigDir"
-    "$HOME/$dataDir"
-    "$HOME/$cacheDir"
-    "$HOME/$bridgeRootDir"
+    "$configDir"
+    "$writeConfigDir"
+    "$dataDir"
+    "$cacheDir"
+    "$bridgeRootDir"
   )
+  local contents=(
+    "the overlay and the tokens"
+    "the write tokens"
+    "the login of each agent, and the private home of every checkout with its transcripts and memory"
+    "the shared caches and the files from the operator"
+    "the directories of the proxy sockets"
+  )
+  local present=()
   if [ ! -t 0 ] || [ ! -t 1 ]; then
     die "The cleanup asks before it removes anything, and there is no terminal."
   fi
@@ -48,6 +57,14 @@ cleanup() {
   fi
   if [ -n "$user" ]; then
     group=$(id -gn "$user")
+  else
+    # With the overlay gone, the group of the checkout still names the
+    # sandbox group, because the onboarding gave the checkout to it.
+    group=$(stat -c %G "$top")
+  fi
+  if [ "$group" != "$own" ] \
+    && { [ "$(stat -c %G "$top")" = "$group" ] || getfacl -p "$common" 2> /dev/null | grep -q "^group:$group:"; }; then
+    access=1
   fi
 
   # A session holds the lock of its checkout for as long as it runs.
@@ -57,34 +74,40 @@ cleanup() {
       || die "A session is running: ${lock%/lock}. Stop every session of the sandbox, then run the cleanup again."
   done
 
+  for index in "${!trees[@]}"; do
+    [ ! -e "$HOME/${trees[index]}" ] || present+=("$index")
+  done
+  if [ "${#present[@]}" -eq 0 ] && [ "$access" -eq 0 ]; then
+    echo "There is nothing to remove: the sandbox has no state under $HOME and no access to $top."
+    return 0
+  fi
+
   echo "The cleanup removes:"
-  echo "  ~/$configDir  (the overlay and the tokens)"
-  echo "  ~/$writeConfigDir  (the write tokens)"
-  echo "  ~/$dataDir  (the login of each agent, and the private home of every checkout with its transcripts and memory)"
-  echo "  ~/$cacheDir and ~/$bridgeRootDir  (the shared caches and the files from the operator)"
-  if [ -n "$group" ] && [ "$group" != "$own" ]; then
+  for index in "${present[@]}"; do
+    echo "  ~/${trees[index]}  (${contents[index]})"
+  done
+  if [ "$access" -eq 1 ]; then
     echo "  the access of the group $group to $top"
     echo "  every access list in $common"
   fi
   echo "It keeps:"
   echo "  the files in the checkout, the commits and the branches"
   echo "  the names the onboarding made in the git directories, and the upstream of each branch"
-  if [ -n "$group" ]; then
-    echo "  the user $user, its group, the sudo rule, and the entry that lets $group pass through $HOME"
+  if [ "$access" -eq 1 ]; then
+    echo "  the sandbox user, the group $group, the sudo rule, and the entry that lets $group pass through $HOME"
     echo "  the access of $group to any other checkout"
   fi
   echo
   read -r -p "Confirm removal [yes/No]: " answer < /dev/tty
   [ "${answer,,}" = yes ] || die "Nothing was removed."
 
-  for tree in "${trees[@]}"; do
+  for index in "${present[@]}"; do
+    tree="$HOME/${trees[index]}"
     remove_tree "$user" "$tree"
+    echo "  made ~/${trees[index]} is removed"
   done
-  echo "  made the state of the sandbox under $HOME is removed"
 
-  if [ -z "$group" ] || [ "$group" = "$own" ]; then
-    return 0
-  fi
+  [ "$access" -eq 1 ] || return 0
   find "$top" -user "$UID" ! -type l -group "$group" -exec chgrp -h "$own" {} +
   find "$top" -user "$UID" -type d -perm -g=s -exec chmod g-s {} +
   # The onboarding made the tree group-writable. With a umask that keeps
