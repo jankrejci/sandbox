@@ -9,12 +9,12 @@
 # stops firing then fails here and not in some later review.
 set -euo pipefail
 
-# shellcheck source=tests/expect.sh
+# shellcheck source=doctrine/tests/expect.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../expect.sh"
 
 # shellcheck disable=SC2329  # called through expect
 lint() {
-  gitlint --config .gitlint --msg-filename "$1"
+  gitlint --config .gitlint --extra-path .gitlint-rules --msg-filename "$1"
 }
 
 # test_passing <tests-dir>
@@ -44,7 +44,7 @@ test_every_rule_has_a_message() {
 
 main() {
   local gitlint_dir="$1" tests_dir="$2"
-  # gitlint resolves `extra-path` against the working directory.
+  # The rules and the list of their ids are read from here.
   cd "${gitlint_dir}"
   test_passing "${tests_dir}"
   test_failing "${tests_dir}"

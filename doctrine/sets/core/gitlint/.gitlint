@@ -1,10 +1,10 @@
-# Commit message rules. The custom rules live in .gitlint-rules/.
+# Commit message rules. The custom rules are in .gitlint-rules/, and
+# the caller names that directory with --extra-path.
 #
 # A title reads `prefix: Capitalised summary`. A body, when there is
 # one, is a list of `- ` bullets saying why the change was made.
 
 [general]
-extra-path=.gitlint-rules
 # A title-only commit is fine when the title says it all.
 ignore=body-is-missing
 # A leftover fixup or squash commit must fail, not be skipped.

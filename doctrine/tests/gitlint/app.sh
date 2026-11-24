@@ -2,10 +2,12 @@
 # Run the gitlint app on a scratch repository, with each source of the
 # review base.
 #
-# Usage: app.sh <gitlint.sh> <gitlint-dir>
+# Usage: app.sh <app>
+#
+# The app was built with the review base `main`.
 set -euo pipefail
 
-# shellcheck source=tests/expect.sh
+# shellcheck source=doctrine/tests/expect.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../expect.sh"
 
 export GIT_AUTHOR_NAME="test" GIT_AUTHOR_EMAIL="test@example.org"
@@ -17,42 +19,34 @@ commit() {
   git commit --quiet -m "$1"
 }
 
-# fact <value>: write a facts file with this review base.
-fact() {
-  mkdir -p .claude
-  echo "- Review base: $1" >.claude/project.md
-}
-
 main() {
-  local app="$1" gitlint_dir="$2"
-  local -a lint=(bash "${app}")
+  local app="$1"
   cd "$(mktemp -d)"
   git init --quiet --initial-branch=main
-  cp -r "${gitlint_dir}/." .
-  chmod -R u+w .
-  commit "area: Add the rules"
+  echo zero >file
+  commit "area: Add the file"
   git switch --quiet --create topic
   echo one >file
-  commit "area: Add the file"
+  commit "area: Change the file"
 
-  expect fail "no base given" "${lint[@]}"
-  expect fail "base 'nowhere' is not a commit" "${lint[@]}" nowhere
-  expect pass "1 commits in main..HEAD are clean" "${lint[@]}" main
+  expect fail "base 'nowhere' is not a commit" "${app}" nowhere
+  expect pass "1 commits in main..HEAD are clean" "${app}" main
+  expect pass "1 commits in main..HEAD are clean" "${app}"
 
-  # shellcheck disable=SC2016  # the backticks are literal
-  fact '`main`'
-  expect pass "1 commits in main..HEAD are clean" "${lint[@]}"
-  fact "main"
-  expect pass "1 commits in main..HEAD are clean" "${lint[@]}"
-
-  # The base of one branch goes before the fact.
+  # The base of one branch goes before the base of the project.
   git config branch.topic.reviewBase HEAD
-  expect pass "no commits in HEAD..HEAD" "${lint[@]}"
+  expect pass "no commits in HEAD..HEAD" "${app}"
   git config --unset branch.topic.reviewBase
+
+  # The app finds the rules from any directory of the checkout.
+  mkdir below
+  cd below
+  expect pass "1 commits in main..HEAD are clean" "${app}"
+  cd ..
 
   echo two >file
   commit "wip"
-  expect fail "UT1" "${lint[@]}" main
+  expect fail "UT1" "${app}"
 
   exit "${failures}"
 }
