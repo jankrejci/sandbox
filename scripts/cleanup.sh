@@ -74,8 +74,8 @@ cleanup() {
     echo "  the access of $group to any other checkout"
   fi
   echo
-  read -r -p "Remove all of this? Type the word $name to confirm, or press Enter to cancel: " answer < /dev/tty
-  [ "$answer" = "$name" ] || die "Nothing was removed."
+  read -r -p "Confirm removal [yes/No]: " answer < /dev/tty
+  [ "${answer,,}" = yes ] || die "Nothing was removed."
 
   for tree in "${trees[@]}"; do
     remove_tree "$user" "$tree"
