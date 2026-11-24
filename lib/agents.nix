@@ -26,9 +26,11 @@
 #   overlays       optional: store paths bound read-only over a name in
 #                  stateDir, as `{ source, target }`, for what the
 #                  consumer's flake gives every session
-#   login          optional: a program the launcher runs as the
-#                  operator, before it switches user, to make a login
-#                  the session only reads
+#   login          optional: a program the onboarding runs as the
+#                  operator to make a login the session only reads
+#   onboarding     optional: false for an agent whose start must leave
+#                  the host as it is, so its launcher only checks that
+#                  the onboarding ran
 #   run            the program the sandbox execs once the listeners are
 #                  up; it receives the launcher's extra arguments
 {
@@ -239,6 +241,9 @@ in
     package = pkgs.coreutils;
     hosts = [ ];
     stateDir = ".escape";
+    # A test must not change what it tests, so the battery never makes
+    # the host ready and stops when the host is not.
+    onboarding = false;
     readOnlyPaths = [ ];
     privatePaths = [ ];
     hostPaths = [ ];

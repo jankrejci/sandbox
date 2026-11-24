@@ -6,6 +6,8 @@
   name,
   # The programs of each agent, from lib/default.nix.
   built,
+  # The onboarding program, which the launchers run.
+  onboarding,
   claudeCode,
 }:
 let
@@ -38,6 +40,7 @@ in
   # package, so the programs reach `checks` as this one derivation.
   agent-programs = pkgs.runCommand "${name}-programs" { } ''
     cat > $out << 'EOF'
+    ${onboarding}
     ${lib.concatMapStringsSep "\n" (b: b.launcher) (builtins.attrValues built)}
     EOF
   '';
@@ -107,8 +110,8 @@ in
     require sandbox.sh '--bind "$nixProxy" "$nixDaemonSocket"' 'the proxy bound over the nix daemon socket'
     require sandbox.sh '>("$python" "$rebind" "''${protected[@]}")' 'the watcher that binds a replaced git path again'
     require launcher.sh 'exec sudo -u "$sandboxUser"' 'the switch to the sandbox user'
-    require launcher.sh 'split_git_acl "$group"' 'the read-only git config for the sandbox group'
-    require launcher.sh 'chmod +t "$HOME/$agentStateDir"' 'the sticky bit on the shared agent state'
+    require setup.sh 'split_git_acl "$group"' 'the read-only git config for the sandbox group'
+    require setup.sh 'chmod +t "$HOME/$agentStateDir"' 'the sticky bit on the shared agent state'
     [ "$fail" -eq 0 ] || exit 1
 
     touch $out

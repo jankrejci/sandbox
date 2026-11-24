@@ -70,7 +70,8 @@ claude --write     # bind the write tokens for this session
 claude --board     # reach a board plugged into this machine
 codex              # Codex in the sandbox
 gate               # each check and the commit lint in one run
-escape-test        # the escape battery, inside the same sandbox
+onboarding         # make this host and this checkout ready; `claude` runs it first
+escape-test        # the escape battery; it never changes the host
 nix fmt            # the formatters of the project
 ```
 

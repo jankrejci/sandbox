@@ -289,6 +289,7 @@ in
             (command "claude" sandbox.apps.claude)
             (command "codex" sandbox.apps.codex)
             (command "escape-test" sandbox.apps.escape-test)
+            (command "onboarding" sandbox.apps.onboarding)
             gate
             gitlint
             config.treefmt.build.wrapper

@@ -361,7 +361,7 @@ let
       }
     );
 
-  # The onboarding the launcher runs as the operator on every start.
+  # The questions and the report of the onboarding, which setup.sh calls.
   onboard =
     mkProgram "onboard"
       (with pkgs; [
@@ -390,6 +390,56 @@ let
         ''
         + builtins.readFile ../scripts/common.sh
         + builtins.readFile ../scripts/onboard.sh
+      );
+
+  # One line per agent for the onboarding: the state directory, the
+  # login program and the read-only paths, separated by tabs.
+  agentTable = pkgs.writeText "${name}-agents" (
+    lib.concatMapStrings (
+      agent:
+      lib.concatStringsSep "\t" [
+        (layout.agentStateDir agent)
+        (agent.login or "-")
+        (words agent.readOnlyPaths)
+      ]
+      + "\n"
+    ) (builtins.attrValues agents)
+  );
+
+  # The onboarding: every change to the host that a session needs, as a
+  # program of its own. The launcher of an agent runs it first, and the
+  # operator can run it alone.
+  onboarding =
+    mkProgram "onboarding"
+      (with pkgs; [
+        git
+        acl
+        coreutils
+        findutils
+        gnugrep
+        python3
+      ])
+      (
+        ''
+          name=${escapeShellArg name}
+          defaultUser=${escapeShellArg defaultUser}
+          configDir=${escapeShellArg layout.configDir}
+          writeConfigDir=${escapeShellArg layout.writeConfigDir}
+          dataDir=${escapeShellArg layout.dataDir}
+          cacheDir=${escapeShellArg layout.cacheDir}
+          bridgeRootDir=${escapeShellArg layout.bridgeRootDir}
+          overlayFile=${escapeShellArg layout.overlayFile}
+          overlayReader=${../scripts/read-overlay.py}
+          tmpMaxMb=${toString sizes.tmpfsSizeMiB}
+          shmMaxMb=${toString sizes.shmSizeMiB}
+          writeCredentials=${escapeShellArg (words writeCredentials)}
+          agentTable=${agentTable}
+          onboard=${onboard}
+        ''
+        + builtins.readFile ../scripts/common.sh
+        + builtins.readFile ../scripts/gitdirs.sh
+        + builtins.readFile ../scripts/grants.sh
+        + builtins.readFile ../scripts/setup.sh
       );
 
   # The three programs of one agent: the launcher the app runs, the
@@ -496,36 +546,23 @@ let
         mkProgram agent.name
           (with pkgs; [
             git
-            acl
             coreutils
-            findutils
-            gnugrep
             python3
           ])
           (
             ''
               name=${escapeShellArg name}
-              defaultUser=${escapeShellArg defaultUser}
-              configDir=${escapeShellArg layout.configDir}
-              writeConfigDir=${escapeShellArg layout.writeConfigDir}
-              dataDir=${escapeShellArg layout.dataDir}
-              cacheDir=${escapeShellArg layout.cacheDir}
-              bridgeRootDir=${escapeShellArg layout.bridgeRootDir}
               overlayFile=${escapeShellArg layout.overlayFile}
               overlayReader=${../scripts/read-overlay.py}
               tmpMaxMb=${toString sizes.tmpfsSizeMiB}
               shmMaxMb=${toString sizes.shmSizeMiB}
               writeCredentials=${escapeShellArg (words writeCredentials)}
-              agentStateDir=${escapeShellArg (layout.agentStateDir agent)}
-              agentReadOnlyPaths=${escapeShellArg (words agent.readOnlyPaths)}
-              agentLogin=${lib.optionalString (agent ? login) agent.login}
-              onboard=${onboard}
+              runOnboarding=${if agent.onboarding or true then "1" else "0"}
+              onboarding=${onboarding}
               session=${session}
             ''
             + builtins.readFile ../scripts/common.sh
             + builtins.readFile ../scripts/flags.sh
-            + builtins.readFile ../scripts/gitdirs.sh
-            + builtins.readFile ../scripts/grants.sh
             + builtins.readFile ../scripts/launcher.sh
           );
     in
@@ -554,6 +591,11 @@ assert checked;
     claude = mkApp "Claude Code in the ${name} sandbox, with permission prompts off" built.claude;
     codex = mkApp "Codex in the ${name} sandbox, with approvals off" built.codex;
     escape-test = mkApp "The escape battery, run inside the ${name} sandbox" built.escape;
+    onboarding = {
+      type = "app";
+      meta.description = "Make this host and this checkout ready for a ${name} session";
+      program = onboarding;
+    };
   };
 
   checks = import ./checks.nix {
@@ -561,6 +603,7 @@ assert checked;
       pkgs
       name
       built
+      onboarding
       claudeCode
       ;
   };

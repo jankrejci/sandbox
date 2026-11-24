@@ -251,10 +251,39 @@ mode 600 does not stop the next session:
 | The checkout | Read and write; its `.git` files read |
 | Each git directory | Write, except config, hooks and pointers |
 
-### The first start
+### The onboarding
 
-Run `nix run .#claude` in the checkout. The onboarding prints one line
-per step and asks for what it can write itself:
+The onboarding makes the host and one checkout ready for a session.
+No other program changes the configuration, the access rights or the
+git configuration on the host. Run it in the checkout:
+
+```
+nix run .#onboarding            # or `onboarding` in the dev shell
+nix run .#onboarding -- --write # also ask for the write tokens
+```
+
+`nix run .#claude` and `nix run .#codex` run the onboarding first, so
+a first start needs no other command. `nix run .#escape-test` does not
+run it. The escape battery stops if the onboarding did not run in the
+checkout, and tells you to run it.
+
+The onboarding changes these things:
+
+- It writes the overlay `~/.config/<name>/sandbox.toml` and the tokens
+  that you type.
+- It makes the state directory of each agent and the login of Claude
+  Code.
+- It makes the names that the sandbox protects in each git directory
+  of the checkout.
+- It records `origin/<branch>` as the upstream of a branch that has
+  none.
+- If the overlay names another user, it gives the group of that user
+  access: to pass through the home, to read the configuration, and to
+  write the checkout, the git directory and the state.
+- It fetches the upstream and prints where the checkout stands.
+
+A second run changes only what is missing. The onboarding prints one
+line per step and asks for what it can write itself:
 
 1. **The user.** It offers `defaultUser` and writes the answer into the
    overlay, so it asks once. Type your own user name to run as
@@ -451,7 +480,8 @@ Both come before any argument for the agent.
 |---|---|
 | "is already running for this checkout" | One session per checkout. Another holds the lock |
 | "the watcher stopped the session" | A protected git file changed. Examine the file it names before you run git on the host |
-| "… is missing, so the session could make it" | The sandbox program was started without the launcher |
+| "… is missing, so the session could make it" | The onboarding did not run in this checkout. Run `nix run .#onboarding` |
+| "is not set up on this host" or "cannot write this checkout" | The escape battery does not change the host. Run `nix run .#onboarding` first |
 | "cannot read …" as the sandbox user | The group access is gone. Start again as the operator, which repairs it |
 | A git command fails with "Device or resource busy" | It would rename or remove a protected path. Run it on the host |
 | `git worktree list` shows others as prunable | The other worktrees are not bound. Do not prune from inside |

@@ -86,7 +86,7 @@ while IFS= read -r -d '' dir; do
   [ ! -f "$dir/config" ] || required+=("$dir/config" "$dir/hooks")
   for p in "${required[@]}"; do
     [ -e "$p" ] \
-      || die "$p is missing, so the session could make it and send the operator's git to a config of its own. Start the session through the launcher, which makes it."
+      || die "$p is missing, so the session could make it and send the operator's git to a config of its own. Run 'nix run .#onboarding' in this checkout, which makes it."
     protect "$p"
   done
   [ ! -f "$dir/gitdir" ] || protect "$dir/gitdir"
@@ -105,7 +105,7 @@ while IFS= read -r -d '' tree; do
     *) continue ;;
   esac
   [ -d "$hooks" ] \
-    || die "the hooks directory $hooks is missing, so the session could fill it. Start the session through the launcher, which makes it."
+    || die "the hooks directory $hooks is missing, so the session could fill it. Run 'nix run .#onboarding' in this checkout, which makes it."
   protect "$hooks"
 done < <(git_worktrees "$root")
 

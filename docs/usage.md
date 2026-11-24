@@ -41,8 +41,9 @@ into the project.
 2. Write a `CLAUDE.md` for the project. The check `instruction-paths`
    fails without one.
 3. Enter the dev shell with `nix develop`.
-4. Start the agent with `claude`. The first start asks for the tokens
-   of the sandbox. `docs/SANDBOX.md` describes that onboarding.
+4. Start the agent with `claude`. The first start runs the onboarding,
+   which asks for the user and the tokens
+   of the sandbox. `docs/SANDBOX.md` describes it.
 
 [`examples/minimal`](../examples/minimal/flake.nix) is the smallest
 project.
@@ -52,12 +53,13 @@ project.
 | Output | Content |
 |---|---|
 | `apps.claude`, `apps.codex` | The agent in the sandbox. |
-| `apps.escape-test` | The escape battery in the same sandbox. |
+| `apps.onboarding` | Each change to the host that a session needs. The agents run it first. |
+| `apps.escape-test` | The escape battery in the same sandbox. It does not change the host. |
 | `apps.gate` | Each check and the commit lint in one run. |
 | `apps.gitlint` | The commit lint alone. |
 | `checks` | The sandbox checks, `agent-files`, `instruction-paths`, `claude-md-limit` and `treefmt`. |
 | `formatter` | The program behind `nix fmt`. |
-| `devShells.agent` | The commands `claude`, `codex`, `escape-test`, `gate`, `gitlint-branch` and `treefmt`, with `git absorb` and `agent.packages`. |
+| `devShells.agent` | The commands `claude`, `codex`, `onboarding`, `escape-test`, `gate`, `gitlint-branch` and `treefmt`, with `git absorb` and `agent.packages`. |
 | `devShells.default` | The same shell. A project can replace it. |
 | `packages.agent-files` | The skills and rules that a session gets. |
 

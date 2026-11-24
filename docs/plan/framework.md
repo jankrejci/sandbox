@@ -110,7 +110,8 @@ flake-parts option. The gate builds each check of the flake.
 | Output | Content |
 |---|---|
 | `apps.claude`, `apps.codex` | The agent in the sandbox, with the skills, rules and hooks. |
-| `apps.escape-test` | The escape battery in the same sandbox. |
+| `apps.onboarding` | Each change to the host that a session needs. The agents run it first. |
+| `apps.escape-test` | The escape battery in the same sandbox. It does not change the host. |
 | `apps.gate` | Each check and the commit lint in one run. |
 | `apps.gitlint` | The commit lint alone. |
 | `checks` | The sandbox checks, `instruction-paths`, `claude-md-limit` and `treefmt`. |
