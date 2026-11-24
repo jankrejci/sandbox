@@ -418,6 +418,7 @@ let
         findutils
         gnugrep
         python3
+        util-linux
       ])
       (
         ''
@@ -439,6 +440,7 @@ let
         + builtins.readFile ../scripts/common.sh
         + builtins.readFile ../scripts/gitdirs.sh
         + builtins.readFile ../scripts/grants.sh
+        + builtins.readFile ../scripts/cleanup.sh
         + builtins.readFile ../scripts/setup.sh
       );
 

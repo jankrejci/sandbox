@@ -3,7 +3,8 @@
 # is an app of its own, and the launcher of an agent runs it first
 # unless the agent must leave the host as it is.
 #
-# Arguments: --write to ask for the write tokens too.
+# Arguments: --write to ask for the write tokens too, or --cleanup to
+# remove what the onboarding and the sessions made, as cleanup.sh says.
 #
 # lib/default.nix prepends the values this reads, one shell variable
 # each, then common.sh, gitdirs.sh and grants.sh. `agentTable` holds one
@@ -16,8 +17,12 @@
 write=0
 case "${1:-}" in
   --write) write=1 ;;
+  --cleanup)
+    cleanup
+    exit 0
+    ;;
   "") ;;
-  *) die "Usage: ${0##*/} [--write]" ;;
+  *) die "Usage: ${0##*/} [--write | --cleanup]" ;;
 esac
 if [ "$write" -eq 1 ] && [ -z "$writeCredentials" ]; then
   die "--write needs a credential with write = true, and this sandbox declares none."

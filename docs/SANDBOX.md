@@ -282,6 +282,19 @@ The onboarding changes these things:
   write the checkout, the git directory and the state.
 - It fetches the upstream and prints where the checkout stands.
 
+To start again from nothing, run the cleanup:
+
+```
+nix run .#onboarding -- --cleanup
+```
+
+The cleanup prints what it removes and what it keeps, and asks for the
+name of the sandbox before it removes anything. It removes the
+overlay, the tokens, the login of each agent, and the private home of
+each checkout with its transcripts and memory. It takes the access of
+the sandbox group from this checkout and from its git directory. It
+stops if a session runs.
+
 A second run changes only what is missing. The onboarding prints one
 line per step and asks for what it can write itself:
 
