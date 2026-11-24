@@ -85,7 +85,9 @@ in
   # tests/hardening.sh. What only the host side carries is held to the
   # source below, because nothing builds it.
   agent-hardening = pkgs.runCommand "${name}-hardening" { } ''
-    ${lib.getExe hardening} ${built.claude.sandbox}
+    ${lib.getExe hardening} ${built.claude.sandbox} ${
+      lib.concatMapStringsSep " " (o: "${o.source}=${o.target}") built.claude.agent.overlays
+    }
 
     fail=0
     # The comments come off into a word first and not through a pipe:

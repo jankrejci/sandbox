@@ -176,6 +176,11 @@ done
 if [ -n "$promptBindSrc" ]; then
   stateBinds+=(--ro-bind "$promptBindSrc" "$home/$stateDir/$promptBindTarget")
 fi
+# What the consumer's flake gives every session, each a store path
+# bound over a name the loop above made read-only.
+for o in $agentOverlays; do
+  stateBinds+=(--ro-bind "${o%%=*}" "$home/$stateDir/${o#*=}")
+done
 
 # --- nix daemon --------------------------------------------------------
 #

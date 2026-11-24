@@ -111,6 +111,11 @@
           sharedCaches = [ ".cache/example/" ];
           limits.tmpfsSizeMiB = 1024;
           defaultUser = "agent";
+          claude = {
+            skills = pkgs.emptyDirectory;
+            rules = pkgs.emptyDirectory;
+            settings.hooks = { };
+          };
         };
     in
     {

@@ -51,7 +51,7 @@ by a rename, which a single-file bind cannot survive. Privacy is bound
 back over it:
 
 - The settings and policy files, the global `CLAUDE.md`, the plugins,
-  skills, agents, commands and hooks are read-only, because every
+  skills, rules, agents, commands and hooks are read-only, because every
   checkout's next session reads them.
 - The transcripts, the memory, the sessions, the plans and the history
   are bound from the private home, so they stay with the checkout.
@@ -407,6 +407,7 @@ where it is defined, in [`lib/default.nix`](../lib/default.nix).
 | `sharedCaches` | cargo's | Home-relative paths every checkout shares |
 | `limits` | 8192 and 2048 MiB | `tmpfsSizeMiB` and `shmSizeMiB`, the ceiling for the overlay |
 | `defaultUser` | `agent` | The user the onboarding offers |
+| `claude` | `{ }` | What each Claude Code session gets from the flake: `skills` and `rules`, each a directory bound read-only over the name in the agent state, and `settings`, merged under the settings of the launcher |
 
 A wrong value fails when the flake is evaluated, with every problem in
 one message.

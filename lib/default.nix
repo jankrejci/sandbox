@@ -80,6 +80,13 @@
   limits ? { },
   # The user the onboarding offers when the overlay names none.
   defaultUser ? "agent",
+  # What every Claude Code session gets from the consumer's flake:
+  #
+  #   skills    a directory bound read-only over the agent's `skills`
+  #   rules     a directory bound read-only over the agent's `rules`
+  #   settings  settings merged into those the launcher passes, such as
+  #             the entries of hooks
+  claude ? { },
 }:
 let
   inherit (pkgs) lib;
@@ -151,6 +158,13 @@ let
   ];
   problems = lib.concatLists [
     (lib.optional (!isName name) "name must match [a-z][a-z0-9-]*")
+    (map (f: "claude: unknown field ${f}") (
+      lib.subtractLists [
+        "skills"
+        "rules"
+        "settings"
+      ] (builtins.attrNames claude)
+    ))
     (lib.optional (
       builtins.match "[a-z_][a-z0-9_-]*" defaultUser == null
     ) "defaultUser must be a user name")
@@ -282,6 +296,12 @@ let
       codexCli
       ;
     inherit (layout) configDir;
+    claudeFiles = {
+      skills = null;
+      rules = null;
+      settings = { };
+    }
+    // claude;
     prompts = {
       claude = mkPrompt ../prompts/claude.txt;
       codex = mkPrompt ../prompts/codex.txt;

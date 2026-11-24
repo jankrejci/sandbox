@@ -8,9 +8,12 @@
 # confirms live on one host and one layout at a time.
 #
 # lib/checks.nix prepends common.sh and gitdirs.sh.
-# Arguments: the sandbox program.
+# Arguments: the sandbox program, then each overlay of the agent as
+# `source=target`.
 
 sandbox=$1
+shift
+overlays=("$@")
 
 work=$(mktemp -d)
 export HOME="$work/home"
@@ -79,6 +82,10 @@ check_layout() {
   hasnt "--share-net" "a shared network namespace"
   hasnt "--dev-bind" "the host devices without the board flag"
   hasnt " /sys " "the host sysfs without the board flag"
+  for overlay in "${overlays[@]}"; do
+    has "--ro-bind ${overlay%%=*} $HOME/private/.claude/${overlay#*=} " \
+      "the flake's ${overlay#*=} over the agent's own"
+  done
   [[ "${invocation##*--remount-ro / }" != *"--bind "* ]] \
     || fail "a bind comes after the root is remounted read-only"
 

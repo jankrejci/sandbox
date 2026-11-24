@@ -23,6 +23,9 @@
 #                  state the agent records by that absolute path
 #   promptBind     for an agent with no system-prompt flag: the prompt
 #                  file and the stateDir-relative name it is bound over
+#   overlays       optional: store paths bound read-only over a name in
+#                  stateDir, as `{ source, target }`, for what the
+#                  consumer's flake gives every session
 #   login          optional: a program the launcher runs as the
 #                  operator, before it switches user, to make a login
 #                  the session only reads
@@ -38,6 +41,9 @@
   codexCli,
   # The prompt of each agent, the base text with the consumer's addition.
   prompts,
+  # The skills, the rules and the settings the consumer's flake gives
+  # Claude Code, as the `claude` parameter in default.nix describes.
+  claudeFiles,
 }:
 let
   inherit (pkgs) lib;
@@ -67,16 +73,21 @@ let
 
   # Passed as --settings, which overrides these keys for the session and
   # leaves the files alone.
-  claudeSettings = builtins.toJSON {
-    statusLine = {
-      type = "command";
-      command = "${statusLine}";
-    };
-    # The answer to the bypass-permissions dialog. Claude Code saves it
-    # to the user settings, which the sandbox binds read-only, so
-    # without it here the dialog comes back on every launch.
-    skipDangerousModePermissionPrompt = true;
-  };
+  #
+  # The consumer's settings are the base of the merge, so they cannot
+  # replace a key the sandbox sets.
+  claudeSettings = builtins.toJSON (
+    lib.recursiveUpdate claudeFiles.settings {
+      statusLine = {
+        type = "command";
+        command = "${statusLine}";
+      };
+      # The answer to the bypass-permissions dialog. Claude Code saves it
+      # to the user settings, which the sandbox binds read-only, so
+      # without it here the dialog comes back on every launch.
+      skipDangerousModePermissionPrompt = true;
+    }
+  );
 in
 {
   claude = {
@@ -97,6 +108,7 @@ in
       "keybindings.json"
       "plugins"
       "skills"
+      "rules"
       "agents"
       "commands"
       "hooks"
@@ -137,6 +149,15 @@ in
     ];
     # The plugin registry records each install by its absolute path.
     hostPaths = [ "plugins" ];
+    overlays =
+      lib.optional (claudeFiles.skills != null) {
+        source = claudeFiles.skills;
+        target = "skills";
+      }
+      ++ lib.optional (claudeFiles.rules != null) {
+        source = claudeFiles.rules;
+        target = "rules";
+      };
     login = lib.getExe (
       pkgs.writeShellApplication {
         name = "${name}-claude-login";

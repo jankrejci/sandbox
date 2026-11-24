@@ -139,6 +139,7 @@ lib.getExe (
       agentHostPaths=${escapeShellArg (words agent.hostPaths)}
       promptBindSrc=${escapeShellArg (optionalString (agent ? promptBind) "${agent.promptBind.file}")}
       promptBindTarget=${escapeShellArg (optionalString (agent ? promptBind) agent.promptBind.target)}
+      agentOverlays=${escapeShellArg (words (map (o: "${o.source}=${o.target}") (agent.overlays or [ ])))}
       agentRun=${agent.run}
       sshConfigFile=${escapeShellArg (optionalString ssh.enable ssh.configFile)}
       sshKnownHosts=${escapeShellArg ssh.knownHosts}
