@@ -11,7 +11,7 @@ your context for judging the findings.
 
 ## Facts
 
-Read `.claude/project.md` first. You need the review base and the
+Read the project facts first. You need the review base and the
 architecture docs.
 
 The base is the first of these that is set:

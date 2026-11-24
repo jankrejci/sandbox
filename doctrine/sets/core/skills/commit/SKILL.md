@@ -5,7 +5,7 @@ description: Commit finished work as small atomic commits with messages that pas
 
 # Commit
 
-Read `.claude/project.md` first. It names the title prefixes this
+Read the project facts first. They name the title prefixes this
 project uses.
 
 ## When to commit

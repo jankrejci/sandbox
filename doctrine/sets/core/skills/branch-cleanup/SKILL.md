@@ -11,7 +11,7 @@ smallest number of commits.
 
 ## Before you start
 
-Read `.claude/project.md` for the review base.
+Read the project facts for the review base.
 
 1. `git status --porcelain` must print nothing. If it does, stop.
 2. Resolve the base: the `branch.<current branch>.reviewBase` git

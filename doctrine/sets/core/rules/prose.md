@@ -1,10 +1,3 @@
----
-paths:
-  - "docs/**/*.md"
-  - "**/README.md"
-  - "**/CONTRIBUTING.md"
----
-
 # Prose
 
 - New text in these files follows `/simple-english`. The skill holds

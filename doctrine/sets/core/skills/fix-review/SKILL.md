@@ -11,7 +11,7 @@ act on every remark.
 
 ## Before you start
 
-Read `.claude/project.md`. You need the review base and how to run
+Read the project facts. You need the review base and how to run
 `git absorb`.
 
 1. Run `git status --porcelain`. If it prints anything, stop and tell
