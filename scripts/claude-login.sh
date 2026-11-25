@@ -1,34 +1,15 @@
-# Makes the long-lived Claude token on the first launch, and again when
-# it is old. The onboarding runs it as the operator, so the token file
-# is the operator's and the session only reads it.
+# Asks for the long-lived Claude token on the first onboarding, and
+# again when it is old. The onboarding runs it as the operator, so the
+# token file is the operator's and the session only reads it.
 #
-# setup-token shows the token once on its screen and has no flag that
-# writes it to a file, so the screen is logged and the token read back
-# from the log. The screen keeps the width of the terminal, so a narrow
-# one breaks the token over lines, and read_token joins them. The empty
-# config dir keeps the flow away from the operator's own ~/.claude. A
-# failed flow leaves any old token in place, and the session falls back
-# to /login.
+# The operator makes the token in a terminal of their own and pastes it
+# here. The sign-in of Claude Code takes over its terminal and has no
+# flag that writes the token to a file, so it does not run inside the
+# onboarding, where it could hold the onboarding with it. With no
+# token, any old one stays in place and the session falls back to
+# /login.
 #
 # lib/agents.nix prepends tokenFile, renewDays and claudeBin.
-
-# Prints the last token in a log of the screen, or nothing. A token has
-# no space in it, so a line break inside one leaves it at the end of its
-# line, and the lines after it that hold token characters alone are its
-# rest.
-# Arguments: the log.
-read_token() {
-  sed -E 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\r//g' "$1" | awk '
-    { gsub(/^[^A-Za-z0-9_-]+|[^A-Za-z0-9_-]+$/, "") }
-    open && /^[A-Za-z0-9_-]+$/ { token = token $0; next }
-    { open = 0 }
-    match($0, /sk-ant-oat01-[A-Za-z0-9_-]+/) {
-      token = substr($0, RSTART, RLENGTH)
-      open = (RSTART + RLENGTH - 1 == length($0))
-    }
-    END { print token }
-  '
-}
 
 file="$HOME/$tokenFile"
 if [ -s "$file" ] \
@@ -36,25 +17,30 @@ if [ -s "$file" ] \
   exit 0
 fi
 if [ ! -t 0 ] || [ ! -t 1 ]; then
-  echo "  todo there is no terminal, so the onboarding cannot make the Claude token. Use /login in the session."
+  echo "  todo there is no terminal, so the onboarding cannot ask for the Claude token. Use /login in the session."
   exit 0
 fi
 
-work=$(umask 077 && mktemp -d)
-next="$file.$$"
-trap 'rm -rf "$work" "$next"' EXIT
-echo "Sign in to make the agent's Claude token. The onboarding keeps it in ~/$tokenFile."
-echo "Press Ctrl-C to leave the sign-in. The session then uses /login."
-CLAUDE_CONFIG_DIR="$work/config" SHELL="$BASH" \
-  script -qefc "exec $claudeBin setup-token" "$work/log" || true
-token=$(read_token "$work/log")
+echo "The agent needs a Claude token of its own. To make one:"
+echo "  1. Open a second terminal and run: $claudeBin setup-token"
+echo "  2. Sign in there, and copy the token that starts with sk-ant-oat01-."
+read -r -s -p "Paste the Claude token here, or press Enter to skip: " token < /dev/tty
+echo
+# A copy from a screen can carry spaces and a line break.
+token=${token//[[:space:]]/}
 if [ -z "$token" ]; then
-  echo "  todo the sign-in gave no token, so the session uses /login. The next onboarding tries again."
+  echo "  todo there is no Claude token, so the session uses /login. The next onboarding asks again."
+  exit 0
+fi
+if [[ ! "$token" =~ ^sk-ant-oat01-[A-Za-z0-9_-]+$ ]]; then
+  echo "  todo the text is not a Claude token, which starts with sk-ant-oat01-. The session uses /login. The next onboarding asks again."
   exit 0
 fi
 
 # Written beside its final name, so the move is a rename on one
 # filesystem. The onboarding gives it to the sandbox group afterwards.
+next="$file.$$"
+trap 'rm -f "$next"' EXIT
 (umask 077 && printf '%s\n' "$token" > "$next")
 mv "$next" "$file"
 echo "  made ~/$tokenFile"

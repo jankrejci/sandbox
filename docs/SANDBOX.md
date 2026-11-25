@@ -308,8 +308,10 @@ line per step and asks for what it can write itself:
 3. **An ssh key**, when the sandbox declares an ssh host. It prints the
    public half to authorise on each host.
 4. **Each uninitialised submodule**, with its URL.
-5. **The Claude token.** `claude setup-token` runs once, and the token
-   is kept in `~/.config/<name>/claude-token.txt` for about a year.
+5. **The Claude token.** The onboarding names the command that makes
+   the token, `claude setup-token`. Run it in a second terminal and
+   paste the token. It is kept in `~/.config/<name>/claude-token.txt`
+   for about a year. Press Enter to skip it and use `/login`.
 
 Then it shows the banner with every mount, and waits for Enter.
 
@@ -411,7 +413,7 @@ A variable goes wherever the session sends it, and the allowlist is
 what limits where that is.
 
 The Claude login is not a credential in this list. It is the agent's
-own, and the onboarding makes it with `claude setup-token`.
+own, and the onboarding asks for it. `claude setup-token` makes it.
 
 ### The overlay
 

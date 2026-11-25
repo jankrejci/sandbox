@@ -165,9 +165,7 @@ in
         name = "${name}-claude-login";
         runtimeInputs = with pkgs; [
           coreutils
-          gawk
-          gnused
-          util-linux
+
         ];
         text = ''
           tokenFile=${lib.escapeShellArg claudeTokenFile}
