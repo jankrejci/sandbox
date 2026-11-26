@@ -92,7 +92,7 @@ with its description.
 | `agent.rules.<name>.paths` | The globs that the rule applies to. An empty list loads the rule in each session. |
 | `agent.hooks.<name>` | One hook of Claude Code: `event`, `matcher` and `command`. |
 | `agent.packages` | Packages for the dev shell and for the path of a session. |
-| `agent.sandbox.user` | The unprivileged user that the sandbox runs as. Without it the sandbox runs as you. |
+| `agent.sandbox.user` | The unprivileged user that the sandbox runs as. The default is `agent`. `null` runs the sandbox as you. |
 | `agent.sandbox.worktrees` | `true` lets a session edit and commit in each working tree of the repository. |
 | `agent.sandbox.*` | The other parameters of the sandbox, such as `allowedHosts` and `credentials`. `docs/SANDBOX.md` lists them. |
 | `agent.instructions.minFiles` | The fewest files that `instruction-paths` must find. |

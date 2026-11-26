@@ -80,7 +80,7 @@
   limits ? { },
   # The unprivileged user the sandbox runs as, or null to run it as the
   # caller. The onboarding says what root must set up for the user.
-  user ? null,
+  user ? "agent",
   # True binds every working tree of the repository into a session, so
   # that it edits and commits in each. The git names that run code on
   # the host stay read-only in all of them. False binds the checkout

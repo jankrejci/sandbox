@@ -469,7 +469,7 @@ where it is defined, in [`lib/default.nix`](../lib/default.nix).
 | `promptExtra` | `null` | A file appended to the base prompt of each agent |
 | `sharedCaches` | cargo's | Home-relative paths every checkout shares |
 | `limits` | 8192 and 2048 MiB | `tmpfsSizeMiB` and `shmSizeMiB`, the size of `/tmp` and of `/dev/shm` |
-| `user` | `null` | The unprivileged user the sandbox runs as. `null` runs it as the caller |
+| `user` | `agent` | The unprivileged user the sandbox runs as. `null` runs it as the caller |
 | `worktrees` | `false` | `true` binds each working tree of the repository, so a session edits and commits in each |
 | `claude` | `{ }` | What each Claude Code session gets from the flake: `skills` and `rules`, each a directory bound read-only over the name in the agent state, and `settings`, merged under the settings of the launcher |
 

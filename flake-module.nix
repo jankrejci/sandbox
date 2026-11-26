@@ -65,6 +65,8 @@ in
           inherit pkgs;
           inherit (cfg) name;
           extraPackages = cfg.packages;
+          # Null is a value here and not a parameter left unset.
+          inherit (cfg.sandbox) user;
           claude = {
             skills = "${files}/skills";
             rules = "${files}/rules";
@@ -237,7 +239,11 @@ in
           sharedCaches = nullOr (types.listOf types.str) "Home-relative paths every checkout shares.";
           limits = nullOr (types.attrsOf types.ints.positive) "`tmpfsSizeMiB` and `shmSizeMiB`.";
           worktrees = nullOr types.bool "True binds every working tree of the repository into a session, so that it edits and commits in each.";
-          user = nullOr types.str "The unprivileged user the sandbox runs as, in place of the caller.";
+          user = mkOption {
+            type = types.nullOr types.str;
+            default = "agent";
+            description = "The unprivileged user the sandbox runs as. Null runs it as the caller.";
+          };
         };
 
         files = mkOption {

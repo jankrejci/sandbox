@@ -48,7 +48,7 @@ write_secret() {
 # Reports the user the sandbox runs as, which the flake names.
 report_user() {
   if [ -z "$sandboxUser" ]; then
-    log todo "the sandbox runs as $(id -un). Set the user of the sandbox in the flake to run it as an unprivileged user."
+    log todo "the sandbox runs as $(id -un), because the flake sets no user for it."
     return 0
   fi
   log ok "the flake runs the sandbox as $sandboxUser"

@@ -161,10 +161,7 @@
         {
           agent = {
             name = "agent-sandbox";
-            sandbox = {
-              user = "agent";
-              worktrees = true;
-            };
+            sandbox.worktrees = true;
             facts = {
               reviewBase = "origin/main";
               titlePrefixes = [
