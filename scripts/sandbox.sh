@@ -28,9 +28,9 @@ shift 12
 # names the directory git takes hooks from, and the pointer files name
 # the repository git reads at all. Writing any of them is running code
 # outside the namespace, and no branch diff shows it. So in every admin
-# directory the checkout uses, `config`, `config.worktree`, `hooks`,
+# directory the session uses, `config`, `config.worktree`, `hooks`,
 # `commondir` and `gitdir` are read-only over the read-write bind, and
-# so is each `.git` file in the checkout.
+# so is each `.git` file in a working tree.
 #
 # A worktree keeps its repository in a common dir outside the tree,
 # which is bound when it is.
@@ -44,19 +44,35 @@ case "$gitdir" in
     ;;
 esac
 
-# The common dir also holds the admin dir of every other worktree, which
-# the operator's git reads there. A read-only bind of the whole
-# directory keeps the session from writing any of them, and this
-# worktree's own admin dir is bound back read-write over it. A directory
-# bind shows each file the host renames into it, so these need no watch,
-# and a host git command in another worktree does not stop this session.
-#
 # `pinned` holds every directory that is a mount point. A common dir
 # inside the checkout is bound onto itself first, because the chain
 # below would bind it later, and a later bind of a directory covers
 # every bind made inside it before.
 declare -A pinned=()
-own=$(sgit -C "$root" rev-parse --path-format=absolute --git-dir)
+
+# The working trees the session works in: the checkout, and with
+# `allWorktrees` every other working tree of the repository. Each other
+# tree is bound read-write before any git bind, so that it covers none
+# of them, and each has an admin dir the session writes.
+trees=()
+owns=()
+treeBinds=()
+while IFS= read -r -d '' tree; do
+  trees+=("$tree")
+  owns+=("$(sgit -C "$tree" rev-parse --path-format=absolute --git-dir)")
+  if [ "$tree" != "$root" ]; then
+    treeBinds+=(--bind "$tree" "$tree")
+    pinned[$tree]=1
+  fi
+done < <(session_trees "$root")
+
+# The common dir also holds the admin dir of every worktree, which the
+# operator's git reads there. A read-only bind of the whole directory
+# keeps the session from making or renaming one, and the admin dir of
+# each working tree of the session is bound back read-write over it. A
+# directory bind shows each file the host renames into it, so the admin
+# dirs left read-only need no watch, and a host git command in such a
+# worktree does not stop this session.
 if [ -d "$gitdir/worktrees" ]; then
   if [ -z "$gitdirTop" ]; then
     gitBinds+=(--bind "$gitdir" "$gitdir")
@@ -64,16 +80,19 @@ if [ -d "$gitdir/worktrees" ]; then
   fi
   gitBinds+=(--ro-bind "$gitdir/worktrees" "$gitdir/worktrees")
   pinned[$gitdir/worktrees]=1
-  case "$own" in
-    "$gitdir/worktrees/"*)
-      gitBinds+=(--bind "$own" "$own")
-      pinned[$own]=1
-      ;;
-  esac
+  for own in "${owns[@]}"; do
+    case "$own" in
+      "$gitdir/worktrees/"*)
+        gitBinds+=(--bind "$own" "$own")
+        pinned[$own]=1
+        ;;
+    esac
+  done
 fi
 
-# The operator stage made each name below. One that is missing stops the
+# The onboarding made each name below. One that is missing stops the
 # launch, because a name left free is one the session could make.
+notReady="Run 'nix run .#onboarding' in this checkout, which makes it."
 protected=()
 declare -A isProtected=()
 protect() {
@@ -86,28 +105,30 @@ while IFS= read -r -d '' dir; do
   [ ! -f "$dir/config" ] || required+=("$dir/config" "$dir/hooks")
   for p in "${required[@]}"; do
     [ -e "$p" ] \
-      || die "$p is missing, so the session could make it and send the operator's git to a config of its own. Run 'nix run .#onboarding' in this checkout, which makes it."
+      || die "$p is missing, so the session could make it and send the operator's git to a config of its own. $notReady"
     protect "$p"
   done
   [ ! -f "$dir/gitdir" ] || protect "$dir/gitdir"
-done < <(git_admin_dirs "$gitdir" "$own")
+done < <(git_admin_dirs "$gitdir" "${owns[@]}")
 
-# The .git file of each working tree, and the hooks directory git uses
-# there. core.hooksPath can send git to a directory inside the checkout,
-# which the session writes, so the directory is asked for and not
-# assumed.
-while IFS= read -r -d '' tree; do
-  [ ! -f "$tree/.git" ] || protect "$tree/.git"
-  hooks=$(sgit -C "$tree" rev-parse --path-format=absolute --git-path hooks) \
-    || die "git cannot name the hooks directory of $tree, so the sandbox cannot protect it."
-  case "$hooks" in
-    "$root"/* | "$gitdir"/*) ;;
-    *) continue ;;
-  esac
-  [ -d "$hooks" ] \
-    || die "the hooks directory $hooks is missing, so the session could fill it. Run 'nix run .#onboarding' in this checkout, which makes it."
-  protect "$hooks"
-done < <(git_worktrees "$root")
+# The .git file of each working tree and of its submodules, and the
+# hooks directory git uses there. core.hooksPath can send git to a
+# directory inside a working tree, which the session writes, so the
+# directory is asked for and not assumed.
+for top in "${trees[@]}"; do
+  while IFS= read -r -d '' tree; do
+    [ ! -f "$tree/.git" ] || protect "$tree/.git"
+    hooks=$(sgit -C "$tree" rev-parse --path-format=absolute --git-path hooks) \
+      || die "git cannot name the hooks directory of $tree, so the sandbox cannot protect it."
+    case "$hooks" in
+      "$top"/* | "$gitdir"/*) ;;
+      *) continue ;;
+    esac
+    [ -d "$hooks" ] \
+      || die "the hooks directory $hooks is missing, so the session could fill it. $notReady"
+    protect "$hooks"
+  done < <(git_worktrees "$top")
+done
 
 # A read-only bind holds only the path it covers, and the kernel lets a
 # session rename the directory that holds it. A gitdir renamed aside and
@@ -370,6 +391,7 @@ cmd=(
   "${nixDaemonBind[@]}"
 
   --bind "$root" "$root"
+  "${treeBinds[@]}"
   "${gitBinds[@]}"
   --bind "$home" "$home"
   "${stateBinds[@]}"
@@ -390,6 +412,7 @@ cmd=(
   --setenv USER "$user"
   --setenv PATH "$path"
   --setenv CARGO_NET_GIT_FETCH_WITH_CLI true
+  --setenv SANDBOX_ALL_WORKTREES "$allWorktrees"
   "${gitEnv[@]}"
   --setenv NIX_SSL_CERT_FILE /etc/ssl/certs/ca-bundle.crt
   --setenv SSL_CERT_FILE /etc/ssl/certs/ca-bundle.crt

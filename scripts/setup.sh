@@ -89,9 +89,13 @@ while IFS=$'\t' read -r -u 3 agentStateDir agentLogin agentReadOnlyPaths; do
 done 3< "$agentTable"
 
 top=$(checkout_top)
-clone_submodules "$top"
+while IFS= read -r -d '' tree; do
+  clone_submodules "$tree"
+done < <(session_trees "$top")
 prepare_git_dirs "$top"
-set_branch_upstreams "$top"
+for tree in "${trees[@]}"; do
+  set_branch_upstreams "$tree"
+done
 
 if [ "$switchUser" -eq 1 ]; then
   group=$(id -gn "$sandboxUser")
@@ -107,24 +111,31 @@ if [ "$switchUser" -eq 1 ]; then
   find "$HOME/$bridgeRootDir" -maxdepth 0 -perm /o=rwx -exec chmod o-rwx {} + \
     || grant_failed "$group" "$HOME/$bridgeRootDir"
 
-  # The admin dirs that carry a config, and this worktree's own.
+  # The admin dirs that carry a config, and that of each working tree
+  # of the session.
+  declare -A isOwn=()
+  for d in "${owns[@]}"; do
+    isOwn[$d]=1
+  done
   gitDirs=()
   for d in "${adminDirs[@]}"; do
-    if [ -f "$d/config" ] || [ "$d" = "$own" ]; then
+    if [ -f "$d/config" ] || [ -n "${isOwn[$d]:-}" ]; then
       gitDirs+=("$d")
     fi
   done
   split_git_acl "$group" "$common" "${gitDirs[@]}"
 
-  # The session edits the working tree, so the group writes it. The .git
-  # files keep their mode, because each points the operator's git at a
-  # gitdir and the sandbox binds them read-only.
-  skip=()
-  while IFS= read -r -d '' tree; do
-    skip+=("$tree/.git")
-  done < <(git_worktrees "$top")
-  grant_write "$group" "$top" "${skip[@]}"
-  echo "  ok   the group $group can write $top"
+  # The session edits each working tree, so the group writes it. The
+  # .git files keep their mode, because each points the operator's git
+  # at a gitdir and the sandbox binds them read-only.
+  for tree in "${trees[@]}"; do
+    skip=()
+    while IFS= read -r -d '' sub; do
+      skip+=("$sub/.git")
+    done < <(git_worktrees "$tree")
+    grant_write "$group" "$tree" "${skip[@]}"
+    echo "  ok   the group $group can write $tree"
+  done
 fi
 
 # After the split above, because the fetch runs the operator's git in

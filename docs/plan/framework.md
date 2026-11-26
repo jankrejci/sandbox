@@ -45,6 +45,9 @@ Delete this file when the work lands.
 - **The onboarding is an app.** It makes each change to the host. The
   agents run it first, and the escape battery only checks for it. The
   flag `--cleanup` removes what it made.
+- **Each working tree, by an option.** `agent.sandbox.worktrees` binds
+  each working tree of the repository into a session, which edits and
+  commits in each. A session cannot add a working tree.
 - **A second checkout, by a launcher flag.** `--with <path>` binds a
   worktree of this repository into a session of a project. This
   reverses the earlier decision that the sandbox binds one checkout.

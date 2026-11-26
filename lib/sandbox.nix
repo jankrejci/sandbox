@@ -21,6 +21,8 @@
   gitCredentials,
   envCredentials,
   writeCredentials,
+  # True binds every working tree of the repository.
+  worktrees,
 }:
 let
   inherit (pkgs) lib;
@@ -141,6 +143,7 @@ lib.getExe (
       promptBindTarget=${escapeShellArg (optionalString (agent ? promptBind) agent.promptBind.target)}
       agentOverlays=${escapeShellArg (words (map (o: "${o.source}=${o.target}") (agent.overlays or [ ])))}
       agentRun=${agent.run}
+      allWorktrees=${if worktrees then "1" else "0"}
       sshConfigFile=${escapeShellArg (optionalString ssh.enable ssh.configFile)}
       sshKnownHosts=${escapeShellArg ssh.knownHosts}
       gitHost=${escapeShellArg (if gitHost == null then "" else gitHost)}

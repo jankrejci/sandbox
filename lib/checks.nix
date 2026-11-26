@@ -8,6 +8,8 @@
   built,
   # The onboarding program, which the launchers run.
   onboarding,
+  # True when a session works in every working tree of the repository.
+  worktrees,
   claudeCode,
 }:
 let
@@ -88,7 +90,7 @@ in
   # tests/hardening.sh. What only the host side carries is held to the
   # source below, because nothing builds it.
   agent-hardening = pkgs.runCommand "${name}-hardening" { } ''
-    ${lib.getExe hardening} ${built.claude.sandbox} ${
+    ${lib.getExe hardening} ${built.claude.sandbox} ${if worktrees then "1" else "0"} ${
       lib.concatMapStringsSep " " (o: "${o.source}=${o.target}") built.claude.agent.overlays
     }
 

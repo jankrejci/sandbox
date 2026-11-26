@@ -10,12 +10,20 @@
 # owns it.
 
 # Arguments: the top of the checkout.
-# Sets: common, own, adminDirs.
+# Sets: common, own, trees, owns, adminDirs. `trees` holds the top of
+# each working tree the session works in and `owns` the admin dir of
+# each, the checkout first.
 prepare_git_dirs() {
-  local top=$1 dir key value
+  local top=$1 dir key value tree hooks
   common=$(git -C "$top" rev-parse --path-format=absolute --git-common-dir)
   own=$(git -C "$top" rev-parse --path-format=absolute --git-dir)
-  mapfile -d '' adminDirs < <(git_admin_dirs "$common" "$own")
+  trees=()
+  owns=()
+  while IFS= read -r -d '' tree; do
+    trees+=("$tree")
+    owns+=("$(git -C "$tree" rev-parse --path-format=absolute --git-dir)")
+  done < <(session_trees "$top")
+  mapfile -d '' adminDirs < <(git_admin_dirs "$common" "${owns[@]}")
   for dir in "${adminDirs[@]}"; do
     if [ -f "$dir/config" ]; then
       # git takes hooks from this directory whether or not a template
@@ -42,15 +50,17 @@ prepare_git_dirs() {
     fi
     [ -e "$dir/config.worktree" ] || : > "$dir/config.worktree"
   done
-  # core.hooksPath can name a hooks directory inside the checkout, which
-  # the session writes. It is made here too, so the sandbox can bind it.
-  local tree hooks
-  while IFS= read -r -d '' tree; do
-    hooks=$(git -C "$tree" rev-parse --path-format=absolute --git-path hooks)
-    case "$hooks" in
-      "$top"/* | "$common"/*) mkdir -p "$hooks" ;;
-    esac
-  done < <(git_worktrees "$top")
+  # core.hooksPath can name a hooks directory inside a working tree,
+  # which the session writes. It is made here too, so the sandbox can
+  # bind it.
+  for top in "${trees[@]}"; do
+    while IFS= read -r -d '' tree; do
+      hooks=$(git -C "$tree" rev-parse --path-format=absolute --git-path hooks)
+      case "$hooks" in
+        "$top"/* | "$common"/*) mkdir -p "$hooks" ;;
+      esac
+    done < <(git_worktrees "$top")
+  done
 }
 
 # Clones each submodule the checkout has left uninitialised, so that its

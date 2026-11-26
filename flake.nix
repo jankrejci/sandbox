@@ -125,6 +125,7 @@
           sharedCaches = [ ".cache/example/" ];
           limits.tmpfsSizeMiB = 1024;
           user = "agent";
+          worktrees = true;
           claude = {
             skills = pkgs.emptyDirectory;
             rules = pkgs.emptyDirectory;
@@ -160,7 +161,10 @@
         {
           agent = {
             name = "agent-sandbox";
-            sandbox.user = "agent";
+            sandbox = {
+              user = "agent";
+              worktrees = true;
+            };
             facts = {
               reviewBase = "origin/main";
               titlePrefixes = [

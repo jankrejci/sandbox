@@ -21,7 +21,7 @@ remove_tree() {
 
 cleanup() {
   local top common user group='' own lock answer foreign
-  local tree access=0 index
+  local tree access=0 index worktrees
   local trees=(
     "$configDir"
     "$writeConfigDir"
@@ -42,6 +42,7 @@ cleanup() {
   fi
   top=$(checkout_top)
   common=$(git -C "$top" rev-parse --path-format=absolute --git-common-dir)
+  mapfile -d '' worktrees < <(session_trees "$top")
   own=$(id -gn)
 
   # A user that is the operator under another name needs no switch and
@@ -78,7 +79,9 @@ cleanup() {
     echo "  ~/${trees[index]}  (${contents[index]})"
   done
   if [ "$access" -eq 1 ]; then
-    echo "  the access of the group $group to $top"
+    for tree in "${worktrees[@]}"; do
+      echo "  the access of the group $group to $tree"
+    done
     echo "  every access list in $common"
   fi
   echo "It keeps:"
@@ -99,16 +102,18 @@ cleanup() {
   done
 
   [ "$access" -eq 1 ] || return 0
-  find "$top" -user "$UID" ! -type l -group "$group" -exec chgrp -h "$own" {} +
-  find "$top" -user "$UID" -type d -perm -g=s -exec chmod g-s {} +
-  # The onboarding made the tree group-writable. With a umask that keeps
-  # the group from writing, that was not the state before it.
-  if (($(umask) & 8#020)); then
-    find "$top" -user "$UID" ! -type l -perm /g=w -exec chmod g-w {} +
-  fi
+  for tree in "${worktrees[@]}"; do
+    find "$tree" -user "$UID" ! -type l -group "$group" -exec chgrp -h "$own" {} +
+    find "$tree" -user "$UID" -type d -perm -g=s -exec chmod g-s {} +
+    # The onboarding made the tree group-writable. With a umask that
+    # keeps the group from writing, that was not the state before it.
+    if (($(umask) & 8#020)); then
+      find "$tree" -user "$UID" ! -type l -perm /g=w -exec chmod g-w {} +
+    fi
+    echo "  made the group $group has no access to $tree"
+  done
   find "$common" -user "$UID" ! -type l -exec setfacl -b {} +
-  echo "  made the group $group has no access to $top"
-  foreign=$(find "$top" "$common" ! -user "$UID" -print -quit)
+  foreign=$(find "${worktrees[@]}" "$common" ! -user "$UID" -print -quit)
   if [ -n "$foreign" ]; then
     echo "  todo some files belong to another user, such as $foreign. A session made them. They stay as they are."
   fi

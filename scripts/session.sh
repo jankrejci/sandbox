@@ -262,6 +262,9 @@ echo "  User:     $user"
 echo ""
 echo "  Mounts, host path first, ~ the private home:"
 echo "    RW  $root"
+while IFS= read -r -d '' tree; do
+  [ "$tree" = "$root" ] || echo "    RW  $tree  (another working tree of the repository)"
+done < <(session_trees "$root")
 case "$gitdir" in
   "$root"/*) ;;
   *) echo "    RW  $gitdir  (git common dir; config, hooks and pointers read-only)" ;;

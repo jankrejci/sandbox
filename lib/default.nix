@@ -81,6 +81,11 @@
   # The unprivileged user the sandbox runs as, or null to run it as the
   # caller. The onboarding says what root must set up for the user.
   user ? null,
+  # True binds every working tree of the repository into a session, so
+  # that it edits and commits in each. The git names that run code on
+  # the host stay read-only in all of them. False binds the checkout
+  # alone, and the other working trees are absent.
+  worktrees ? false,
   # What every Claude Code session gets from the consumer's flake:
   #
   #   skills    a directory bound read-only over the agent's `skills`
@@ -159,6 +164,7 @@ let
   ];
   problems = lib.concatLists [
     (lib.optional (!isName name) "name must match [a-z][a-z0-9-]*")
+    (lib.optional (!builtins.isBool worktrees) "worktrees must be true or false")
     (map (f: "claude: unknown field ${f}") (
       lib.subtractLists [
         "skills"
@@ -426,6 +432,7 @@ let
           bridgeRootDir=${escapeShellArg layout.bridgeRootDir}
           writeCredentials=${escapeShellArg (words writeCredentials)}
           agentTable=${agentTable}
+          allWorktrees=${if worktrees then "1" else "0"}
           onboard=${onboard}
         ''
         + builtins.readFile ../scripts/common.sh
@@ -474,6 +481,7 @@ let
           gitCredentials
           envCredentials
           writeCredentials
+          worktrees
           ;
       };
 
@@ -527,6 +535,7 @@ let
               proxyFilter=${filter}
               connectPorts=${escapeShellArg (words (map toString ports))}
               sandbox=${sandbox}
+              allWorktrees=${if worktrees then "1" else "0"}
             ''
             + builtins.readFile ../scripts/common.sh
             + builtins.readFile ../scripts/flags.sh
@@ -592,6 +601,7 @@ assert checked;
       name
       built
       onboarding
+      worktrees
       claudeCode
       ;
   };

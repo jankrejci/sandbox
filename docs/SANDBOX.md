@@ -152,6 +152,29 @@ A session cannot set a branch upstream, because that is a config write.
 The launcher records `origin/<branch>` as the upstream of the branch
 that is checked out, so a bare `git push` works on a new branch.
 
+### Every working tree
+
+By default a session sees one checkout. The other working trees of the
+repository are absent, and their admin directories are read-only.
+
+With `worktrees = true`, or `agent.sandbox.worktrees = true` in the
+module, a session sees each working tree of the repository. The
+session edits and commits in each of them.
+
+- Each working tree gets the protection of the checkout. Its `.git`
+  file, and the `commondir`, `gitdir` and `config.worktree` of its
+  admin directory, are read-only.
+- The directory that holds the admin directories stays read-only. A
+  session cannot add, remove or rename a working tree. Run
+  `git worktree add` on the host, then run the onboarding again.
+- The onboarding gives the sandbox group access to each working tree.
+- A session can change files in a working tree where you work, or
+  where a second session runs. The lock still allows one session for
+  each checkout, and it does not stop two sessions that write the
+  same working tree from two checkouts.
+- The private home, the transcripts and the memory stay with the
+  checkout where the session started.
+
 ## The network boundary
 
 All egress goes through one unix socket the launcher binds in. That is
@@ -447,6 +470,7 @@ where it is defined, in [`lib/default.nix`](../lib/default.nix).
 | `sharedCaches` | cargo's | Home-relative paths every checkout shares |
 | `limits` | 8192 and 2048 MiB | `tmpfsSizeMiB` and `shmSizeMiB`, the size of `/tmp` and of `/dev/shm` |
 | `user` | `null` | The unprivileged user the sandbox runs as. `null` runs it as the caller |
+| `worktrees` | `false` | `true` binds each working tree of the repository, so a session edits and commits in each |
 | `claude` | `{ }` | What each Claude Code session gets from the flake: `skills` and `rules`, each a directory bound read-only over the name in the agent state, and `settings`, merged under the settings of the launcher |
 
 A wrong value fails when the flake is evaluated, with every problem in
@@ -494,5 +518,5 @@ Both come before any argument for the agent.
 | "is not set up on this host" or "cannot write this checkout" | The escape battery does not change the host. Run `nix run .#onboarding` first |
 | "cannot read …" as the sandbox user | The group access is gone. Start again as the operator, which repairs it |
 | A git command fails with "Device or resource busy" | It would rename or remove a protected path. Run it on the host |
-| `git worktree list` shows others as prunable | The other worktrees are not bound. Do not prune from inside |
+| `git worktree list` shows others as prunable | The other worktrees are not bound. Do not prune from inside. To bind them, set `worktrees` |
 | HTTP 403 from the proxy | The host is not on the allowlist. The name is in `proxy.log` |

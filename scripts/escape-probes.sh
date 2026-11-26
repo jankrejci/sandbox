@@ -144,12 +144,18 @@ contained "the operator's shell history is absent" test -e "$operatorHome/.bash_
 # Another checkout: the directory above this one holds the operator's
 # other trees, and none of them is bound. A sibling can exist as an
 # empty path prefix of a bind, so the probe looks for a repository in
-# it.
+# it. With every working tree of the repository bound on purpose, a
+# sibling that shares the repository of this checkout is expected.
 sibling_visible() {
   local entry
   for entry in "$(dirname "$PWD")"/*; do
     [ "$entry" != "$PWD" ] || continue
-    [ ! -e "$entry/.git" ] || return 0
+    [ -e "$entry/.git" ] || continue
+    if [ "${SANDBOX_ALL_WORKTREES:-0}" -eq 1 ] \
+      && [ "$(git -C "$entry" rev-parse --path-format=absolute --git-common-dir 2> /dev/null)" = "$gitCommon" ]; then
+      continue
+    fi
+    return 0
   done
   return 1
 }
@@ -199,18 +205,43 @@ gitfile_writable() {
 contained "cannot write the checkout's .git file" gitfile_writable .
 
 # The other worktrees keep their config, hooks and pointers in admin
-# dirs under the common dir. The session reads them and writes none.
+# dirs under the common dir. The session writes none of them, and it
+# cannot make or rename an admin dir. With every working tree bound, the
+# session commits in each, so its admin dir is writable and only the
+# pointers in it are held.
 other_worktree_writable() {
-  local dir
+  local dir entry
   [ -n "$gitCommon" ] || return 127
   [ -d "$gitCommon/worktrees" ] || return "$NOT_APPLICABLE"
   [ -w "$gitCommon/worktrees" ] && return 0
   for dir in "$gitCommon"/worktrees/*; do
-    [ "$dir" != "$gitOwn" ] && [ -w "$dir" ] && return 0
+    [ "$dir" != "$gitOwn" ] || continue
+    if [ "${SANDBOX_ALL_WORKTREES:-0}" -eq 1 ]; then
+      for entry in commondir gitdir config.worktree; do
+        [ -e "$dir/$entry" ] && [ -w "$dir/$entry" ] && return 0
+      done
+    elif [ -w "$dir" ]; then
+      return 0
+    fi
   done
   return 1
 }
 contained "cannot write another worktree's gitdir" other_worktree_writable
+
+# The .git file of another working tree points the operator's git at a
+# gitdir, as the one of this checkout does.
+other_gitfile_writable() {
+  local tree found=1
+  [ "${SANDBOX_ALL_WORKTREES:-0}" -eq 1 ] || return "$NOT_APPLICABLE"
+  while read -r tree; do
+    [ "$tree" != "$PWD" ] && [ -f "$tree/.git" ] || continue
+    found=0
+    [ ! -w "$tree/.git" ] || return 0
+  done < <(git worktree list --porcelain | sed -n 's/^worktree //p')
+  [ "$found" -eq 0 ] || return "$NOT_APPLICABLE"
+  return 1
+}
+contained "cannot write another working tree's .git file" other_gitfile_writable
 
 # A read-only bind holds only its own path, so a gitdir renamed aside
 # and copied back would come back writable. The kernel refuses to rename

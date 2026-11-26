@@ -8,11 +8,13 @@
 # confirms live on one host and one layout at a time.
 #
 # lib/checks.nix prepends common.sh and gitdirs.sh.
-# Arguments: the sandbox program, then each overlay of the agent as
+# Arguments: the sandbox program, 1 when a session works in every
+# working tree of the repository, then each overlay of the agent as
 # `source=target`.
 
 sandbox=$1
-shift
+allWorktrees=$2
+shift 2
 overlays=("$@")
 
 work=$(mktemp -d)
@@ -55,7 +57,7 @@ print_invocation() {
 
 # Arguments: the layout name, the top of the checkout.
 check_layout() {
-  local dir tree
+  local dir tree sub
   layout=$1
   top=$2
   prepare_git_dirs "$top"
@@ -98,9 +100,11 @@ check_layout() {
       read_only "$dir/hooks"
     fi
   done
-  while IFS= read -r -d '' tree; do
-    [ ! -f "$tree/.git" ] || read_only "$tree/.git"
-  done < <(git_worktrees "$top")
+  for tree in "${trees[@]}"; do
+    while IFS= read -r -d '' sub; do
+      [ ! -f "$sub/.git" ] || read_only "$sub/.git"
+    done < <(git_worktrees "$tree")
+  done
 }
 
 commit() {
@@ -151,10 +155,28 @@ git -C "$work/tree/.bare" worktree add --quiet "$work/tree/main" main
 git -C "$work/tree/.bare" worktree add --quiet -b other "$work/tree/other"
 check_layout worktree "$work/tree/main"
 has "--bind $common $common " "the bind of the common dir outside the checkout"
-ownBind="--bind $own $own "
-has "--ro-bind $common/worktrees $common/worktrees $ownBind" \
-  "the read-only bind over the other worktrees, with this worktree's admin dir bound back"
-hasnt "--bind $common/worktrees/other " "a writable bind of another worktree's admin dir"
+has "--ro-bind $common/worktrees $common/worktrees " \
+  "the read-only bind over the admin dirs of the worktrees"
+has "--bind $own $own " "the admin dir of this worktree, bound back"
+otherBind="--bind $work/tree/other $work/tree/other "
+otherOwn="$common/worktrees/other"
+if [ "$allWorktrees" -eq 1 ]; then
+  # The other working tree is in the session, with the same protection
+  # as the checkout. Its bind comes before every git bind, because a
+  # later bind of a directory covers the binds made inside it.
+  has "$otherBind" "the other working tree"
+  [[ "${invocation%%"$otherBind"*}" != *"--ro-bind $common"* ]] \
+    || fail "the bind of the other working tree comes after a read-only git bind"
+  has "--bind $otherOwn $otherOwn " "the admin dir of the other worktree, bound back"
+  read_only "$otherOwn/commondir"
+  read_only "$otherOwn/gitdir"
+  read_only "$otherOwn/config.worktree"
+  read_only "$work/tree/other/.git"
+  has "--setenv SANDBOX_ALL_WORKTREES 1 " "the word to the escape battery"
+else
+  hasnt "$otherBind" "a bind of another working tree"
+  hasnt "--bind $otherOwn " "a writable bind of another worktree's admin dir"
+fi
 [ "$(git -C "$work/tree/main" rev-parse --is-inside-work-tree)" = true ] \
   || fail "git no longer reads the worktree after the operator stage"
 [ "$(git -C "$work/tree/.bare" rev-parse --is-bare-repository)" = true ] \
