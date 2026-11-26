@@ -28,47 +28,17 @@ if [ "$write" -eq 1 ] && [ -z "$writeCredentials" ]; then
   die "--write needs a credential with write = true, and this sandbox declares none."
 fi
 
-# The config directory holds the secrets and the overlay. It is private
+# The config directory holds the secrets. It is private
 # to the operator until the grant below opens it to the sandbox group.
 (umask 077 && mkdir -p "$HOME/$configDir")
 
-# A missing overlay is written as a commented template, so the user and
-# the limits are filled in in place. Once it names a user, the session
-# program reads it as that user, so it is written group-readable and
-# given the group of the config directory, beside its final name so the
-# move keeps that group.
-if [ ! -e "$HOME/$overlayFile" ]; then
-  next="$HOME/$overlayFile.$$"
-  (
-    umask 027
-    cat > "$next" << TEMPLATE
-# The overlay of the sandbox $name. It can lower a limit and name the user,
-# and nothing else.
-#
-# user = "$defaultUser"         # run the sandbox as this user
-#
-# [limits]
-# tmp_size_mb = $tmpMaxMb
-# shm_size_mb = $shmMaxMb
-TEMPLATE
-  )
-  group=$(stat -c %G "$HOME/$configDir")
-  chgrp "$group" "$next" 2> /dev/null || true
-  mv "$next" "$HOME/$overlayFile"
-fi
-
-# The questions come before the overlay is read, because they can write
-# the user into it. The write tokens are asked for only with the flag.
+# The questions of the onboarding. The write tokens are asked for only
+# with the flag.
 "$onboard" setup
 if [ "$write" -eq 1 ]; then
   "$onboard" write-tokens
 fi
 
-overlay=$(python3 "$overlayReader" "$HOME/$overlayFile" "$tmpMaxMb" "$shmMaxMb")
-sandboxUser=
-while IFS='=' read -r key value; do
-  [ "$key" = user ] && sandboxUser=$value
-done <<< "$overlay"
 # The test is on the uid and not the name, because a second passwd entry
 # sharing the uid answers to a name `id -un` never prints.
 switchUser=0

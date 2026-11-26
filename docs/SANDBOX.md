@@ -218,7 +218,8 @@ Prerequisites: nix with flakes, unprivileged user namespaces, and
 
 ### The sandbox user
 
-Make a user and a group, and put the operator in the group. The user
+The flake names the user as `user`, or `agent.sandbox.user` in the
+module. Make the user and a group, and put the operator in the group. The user
 needs no home and no login shell.
 
 ```sh
@@ -269,15 +270,14 @@ checkout, and tells you to run it.
 
 The onboarding changes these things:
 
-- It writes the overlay `~/.config/<name>/sandbox.toml` and the tokens
-  that you type.
+- It writes the tokens that you type.
 - It makes the state directory of each agent and the login of Claude
   Code.
 - It makes the names that the sandbox protects in each git directory
   of the checkout.
 - It records `origin/<branch>` as the upstream of a branch that has
   none.
-- If the overlay names another user, it gives the group of that user
+- If the flake names a user, it gives the group of that user
   access: to pass through the home, to read the configuration, and to
   write the checkout, the git directory and the state.
 - It fetches the upstream and prints where the checkout stands.
@@ -290,7 +290,7 @@ nix run .#onboarding -- --cleanup
 
 The cleanup prints what it removes and what it keeps, and asks for
 a `yes` before it removes anything. It removes the
-overlay, the tokens, the login of each agent, and the private home of
+tokens, the login of each agent, and the private home of
 each checkout with its transcripts and memory. It takes the access of
 the sandbox group from this checkout and from its git directory. It
 stops if a session runs.
@@ -298,9 +298,9 @@ stops if a session runs.
 A second run changes only what is missing. The onboarding prints one
 line per step and asks for what it can write itself:
 
-1. **The user.** It offers `defaultUser` and writes the answer into the
-   overlay, so it asks once. Type your own user name to run as
-   yourself. To choose again, change `user` in the overlay.
+1. **The user.** It prints the user that the flake names. If the user,
+   its group or the sudo rule is missing, it stops and prints the
+   command for root.
 2. **Each credential.** It shows the credential's `help` line, asks
    for the token and writes it under `~/.config/<name>/credentials/`.
    Press Enter to skip one; the next start asks again. See
@@ -374,7 +374,7 @@ credentials = [
 | `help` | One line shown before the question: where to make the token, and with which rights |
 
 On the host a credential is these files. Each is the operator's and
-private, and readable by the sandbox group once the overlay names a
+private, and readable by the sandbox group once the flake names a
 user:
 
 ```
@@ -415,21 +415,16 @@ what limits where that is.
 The Claude login is not a credential in this list. It is the agent's
 own, and the onboarding asks for it. `claude setup-token` makes it.
 
-### The overlay
+### The settings are in the flake
 
-`~/.config/<name>/sandbox.toml` is outside the checkout, so a session
-reads it and cannot edit it. It can lower a limit and name the user,
-and has no key that widens anything:
+The sandbox has no settings file on the host. The user, the limits,
+the hosts and each other parameter are in the flake of the project.
+The host holds only the tokens and the state.
 
-```toml
-user = "agent"
-
-[limits]
-tmp_size_mb = 4096
-shm_size_mb = 1024
-```
-
-An unknown key or a value above the ceiling stops the launch.
+A session can edit the flake of its checkout, so a session can change
+the parameters of the next start. A parameter can name another user or
+add a host. Read the diff of the flake before you start a session on
+a branch that a session wrote.
 
 ## Parameters
 
@@ -450,8 +445,8 @@ where it is defined, in [`lib/default.nix`](../lib/default.nix).
 | `extraPackages` | `[ ]` | Packages on the session's PATH beside the base list |
 | `promptExtra` | `null` | A file appended to the base prompt of each agent |
 | `sharedCaches` | cargo's | Home-relative paths every checkout shares |
-| `limits` | 8192 and 2048 MiB | `tmpfsSizeMiB` and `shmSizeMiB`, the ceiling for the overlay |
-| `defaultUser` | `agent` | The user the onboarding offers |
+| `limits` | 8192 and 2048 MiB | `tmpfsSizeMiB` and `shmSizeMiB`, the size of `/tmp` and of `/dev/shm` |
+| `user` | `null` | The unprivileged user the sandbox runs as. `null` runs it as the caller |
 | `claude` | `{ }` | What each Claude Code session gets from the flake: `skills` and `rules`, each a directory bound read-only over the name in the agent state, and `settings`, merged under the settings of the launcher |
 
 A wrong value fails when the flake is evaluated, with every problem in

@@ -75,11 +75,12 @@
     ".cargo/.package-cache"
     ".cargo/.package-cache-mutate"
   ],
-  # The size of each writable tmpfs, and the ceiling the overlay may
-  # lower. bwrap leaves them at half of RAM each.
+  # The size of each writable tmpfs: `tmpfsSizeMiB` and `shmSizeMiB`.
+  # bwrap leaves them at half of RAM each.
   limits ? { },
-  # The user the onboarding offers when the overlay names none.
-  defaultUser ? "agent",
+  # The unprivileged user the sandbox runs as, or null to run it as the
+  # caller. The onboarding says what root must set up for the user.
+  user ? null,
   # What every Claude Code session gets from the consumer's flake:
   #
   #   skills    a directory bound read-only over the agent's `skills`
@@ -166,8 +167,8 @@ let
       ] (builtins.attrNames claude)
     ))
     (lib.optional (
-      builtins.match "[a-z_][a-z0-9_-]*" defaultUser == null
-    ) "defaultUser must be a user name")
+      user != null && builtins.match "[a-z_][a-z0-9_-]*" user == null
+    ) "user must be a user name or null")
     (lib.optional (!builtins.all isHost allowedHosts) "allowedHosts must be hostnames")
     (lib.optional (!builtins.all builtins.isString allowedPatterns) "allowedPatterns must be strings")
     (lib.optional (!builtins.all builtins.isInt connectPorts) "connectPorts must be numbers")
@@ -234,7 +235,7 @@ let
 
   # The host-side layout, all under the operator's home.
   layout = rec {
-    # The operator's secrets and the overlay, bound read-only, so the
+    # The operator's secrets, bound read-only, so the
     # session can use a token and cannot change or add one.
     configDir = ".config/${name}";
     # The tokens with more rights. A directory of their own, because the
@@ -260,7 +261,6 @@ let
     # bytes.
     bridgeRootDir = ".cache/${name}-bridges";
     bridgeDir = "/run/bridge";
-    overlayFile = "${configDir}/sandbox.toml";
   };
 
   # The uid the kernel shows for every owner the user namespace cannot
@@ -377,11 +377,7 @@ let
       (
         ''
           name=${escapeShellArg name}
-          overlayFile=${escapeShellArg layout.overlayFile}
-          overlayReader=${../scripts/read-overlay.py}
-          tmpMaxMb=${toString sizes.tmpfsSizeMiB}
-          shmMaxMb=${toString sizes.shmSizeMiB}
-          defaultUser=${escapeShellArg defaultUser}
+          sandboxUser=${escapeShellArg (if user == null then "" else user)}
           configDir=${escapeShellArg layout.configDir}
           writeConfigDir=${escapeShellArg layout.writeConfigDir}
           credentials=${credentialTable}
@@ -422,17 +418,12 @@ let
       ])
       (
         ''
-          name=${escapeShellArg name}
-          defaultUser=${escapeShellArg defaultUser}
+          sandboxUser=${escapeShellArg (if user == null then "" else user)}
           configDir=${escapeShellArg layout.configDir}
           writeConfigDir=${escapeShellArg layout.writeConfigDir}
           dataDir=${escapeShellArg layout.dataDir}
           cacheDir=${escapeShellArg layout.cacheDir}
           bridgeRootDir=${escapeShellArg layout.bridgeRootDir}
-          overlayFile=${escapeShellArg layout.overlayFile}
-          overlayReader=${../scripts/read-overlay.py}
-          tmpMaxMb=${toString sizes.tmpfsSizeMiB}
-          shmMaxMb=${toString sizes.shmSizeMiB}
           writeCredentials=${escapeShellArg (words writeCredentials)}
           agentTable=${agentTable}
           onboard=${onboard}
@@ -514,8 +505,6 @@ let
               cacheDir=${escapeShellArg layout.cacheDir}
               shareDir=${escapeShellArg layout.shareDir}
               bridgeRootDir=${escapeShellArg layout.bridgeRootDir}
-              overlayFile=${escapeShellArg layout.overlayFile}
-              overlayReader=${../scripts/read-overlay.py}
               tmpMaxMb=${toString sizes.tmpfsSizeMiB}
               shmMaxMb=${toString sizes.shmSizeMiB}
               writeCredentials=${escapeShellArg (words writeCredentials)}
@@ -553,10 +542,8 @@ let
           ])
           (
             ''
-              overlayFile=${escapeShellArg layout.overlayFile}
-              overlayReader=${../scripts/read-overlay.py}
-              tmpMaxMb=${toString sizes.tmpfsSizeMiB}
-              shmMaxMb=${toString sizes.shmSizeMiB}
+              sandboxUser=${escapeShellArg (if user == null then "" else user)}
+              configDir=${escapeShellArg layout.configDir}
               writeCredentials=${escapeShellArg (words writeCredentials)}
               runOnboarding=${if agent.onboarding or true then "1" else "0"}
               onboarding=${onboarding}

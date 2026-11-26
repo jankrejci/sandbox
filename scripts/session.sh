@@ -26,23 +26,14 @@ fi
 # workstation that has not made the user yet still works.
 if [ "$(id -u)" -eq 0 ] || id -nG | grep -qwE 'wheel|sudo'; then
   printf '\033[1;31mWARNING: the sandbox runs as %s, which is privileged (root, wheel or sudo).\033[0m\n' "$(id -un)" >&2
-  printf '\033[1;31mAn escape would reach the host with its rights. Name an unprivileged user in ~/%s.\033[0m\n' "$overlayFile" >&2
+  printf '\033[1;31mAn escape would reach the host with its rights. Name an unprivileged user in the flake.\033[0m\n' >&2
 fi
 
 parse_flags "$@"
 shift "$flagCount"
 
-# The overlay is read here and not taken from the operator stage, so
-# nothing in the environment can set a limit past the reader.
-overlay=$(python3 "$overlayReader" "$HOME/$overlayFile" "$tmpMaxMb" "$shmMaxMb")
 tmpfsSize=$((tmpMaxMb * 1024 * 1024))
 shmSize=$((shmMaxMb * 1024 * 1024))
-while IFS='=' read -r key value; do
-  case "$key" in
-    tmpfs_size) tmpfsSize=$value ;;
-    shm_size) shmSize=$value ;;
-  esac
-done <<< "$overlay"
 
 # A write launch stops when a write token is missing, because the
 # session would start with no credential for the host it writes to.
@@ -314,9 +305,6 @@ echo "  Absent:   $HOME apart from the paths above, operator keys,"
 echo "            SSH agent, host tokens, everything else"
 echo "  Network:  none; egress only through the allowlist proxy"
 echo "  Log:      $log"
-if [ -n "$overlay" ]; then
-  echo "  Overlay:  ~/$overlayFile: ${overlay//$'\n'/, }"
-fi
 echo ""
 
 # The session draws over the terminal, so the launcher waits until the

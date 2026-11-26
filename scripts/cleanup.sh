@@ -20,7 +20,7 @@ remove_tree() {
 }
 
 cleanup() {
-  local top common user='' group='' own overlay key value lock answer foreign
+  local top common user group='' own lock answer foreign
   local tree access=0 index
   local trees=(
     "$configDir"
@@ -30,7 +30,7 @@ cleanup() {
     "$bridgeRootDir"
   )
   local contents=(
-    "the overlay and the tokens"
+    "the tokens"
     "the write tokens"
     "the login of each agent, and the private home of every checkout with its transcripts and memory"
     "the shared caches and the files from the operator"
@@ -44,25 +44,16 @@ cleanup() {
   common=$(git -C "$top" rev-parse --path-format=absolute --git-common-dir)
   own=$(id -gn)
 
-  if [ -e "$HOME/$overlayFile" ]; then
-    overlay=$(python3 "$overlayReader" "$HOME/$overlayFile" "$tmpMaxMb" "$shmMaxMb")
-    while IFS='=' read -r key value; do
-      [ "$key" = user ] && user=$value
-    done <<< "$overlay"
-  fi
   # A user that is the operator under another name needs no switch and
   # got no access of its own.
+  user=$sandboxUser
   if [ -n "$user" ] && [ "$(id -u)" = "$(id -u "$user" 2> /dev/null || id -u)" ]; then
     user=
   fi
   if [ -n "$user" ]; then
     group=$(id -gn "$user")
-  else
-    # With the overlay gone, the group of the checkout still names the
-    # sandbox group, because the onboarding gave the checkout to it.
-    group=$(stat -c %G "$top")
   fi
-  if [ "$group" != "$own" ] \
+  if [ -n "$group" ] && [ "$group" != "$own" ] \
     && { [ "$(stat -c %G "$top")" = "$group" ] || getfacl -p "$common" 2> /dev/null | grep -q "^group:$group:"; }; then
     access=1
   fi

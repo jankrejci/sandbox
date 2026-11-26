@@ -42,7 +42,7 @@ into the project.
    fails without one.
 3. Enter the dev shell with `nix develop`.
 4. Start the agent with `claude`. The first start runs the onboarding,
-   which asks for the user and the tokens
+   which asks for the tokens
    of the sandbox. `docs/SANDBOX.md` describes it.
 
 [`examples/minimal`](../examples/minimal/flake.nix) is the smallest
@@ -82,7 +82,7 @@ with its description.
 
 | Option | Meaning |
 |---|---|
-| `agent.name` | The prefix of the host paths of the sandbox. Two projects with different names share no state. |
+| `agent.name` | The name of the project, and the prefix of the host paths of the sandbox. Two projects with different names share no token and no state. Required. |
 | `agent.facts.reviewBase` | The branch that a topic branch is reviewed against. Required. |
 | `agent.facts.titlePrefixes` | The areas that a commit title can start with. Required. |
 | `agent.facts.absorb` | The command for `git absorb`. The default is `git absorb`. |
@@ -92,7 +92,8 @@ with its description.
 | `agent.rules.<name>.paths` | The globs that the rule applies to. An empty list loads the rule in each session. |
 | `agent.hooks.<name>` | One hook of Claude Code: `event`, `matcher` and `command`. |
 | `agent.packages` | Packages for the dev shell and for the path of a session. |
-| `agent.sandbox.*` | The parameters of the sandbox, such as `allowedHosts` and `credentials`. `docs/SANDBOX.md` lists them. |
+| `agent.sandbox.user` | The unprivileged user that the sandbox runs as. Without it the sandbox runs as you. |
+| `agent.sandbox.*` | The other parameters of the sandbox, such as `allowedHosts` and `credentials`. `docs/SANDBOX.md` lists them. |
 | `agent.instructions.minFiles` | The fewest files that `instruction-paths` must find. |
 | `agent.instructions.maxLines` | The most lines of `CLAUDE.md`. |
 | `gate.steps.<name>` | A shell command that the gate runs after the checks. |

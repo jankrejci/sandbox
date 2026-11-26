@@ -38,6 +38,13 @@ Delete this file when the work lands.
 - **The formatters use the module of `treefmt-nix`.** A project sets
   `treefmt.programs` as upstream documents it. `mkChecks` is not
   needed for this and is not imported.
+- **No settings file on the host.** The user and the limits of the
+  sandbox are options of the flake, and the overlay file is removed.
+  The host holds only the tokens and the state, under the name of the
+  project. A project must set `agent.name`.
+- **The onboarding is an app.** It makes each change to the host. The
+  agents run it first, and the escape battery only checks for it. The
+  flag `--cleanup` removes what it made.
 - **A second checkout, by a launcher flag.** `--with <path>` binds a
   worktree of this repository into a session of a project. This
   reverses the earlier decision that the sandbox binds one checkout.
@@ -87,7 +94,7 @@ All options are in `perSystem`.
 
 | Option | Meaning |
 |---|---|
-| `agent.name` | The prefix of the host paths of the sandbox. |
+| `agent.name` | The name of the project, and the prefix of the host paths of the sandbox. Required. |
 | `agent.facts.reviewBase` | The branch that a topic branch is reviewed against. Required. |
 | `agent.facts.titlePrefixes` | The areas that a commit title can start with. Required. |
 | `agent.facts.absorb` | The command for `git absorb`. The default is `git absorb`. |

@@ -120,8 +120,8 @@ in
       options.agent = {
         name = mkOption {
           type = types.str;
-          default = "agent-sandbox";
-          description = "The prefix of the host paths of the sandbox, of its package names and of its log lines.";
+          example = "my-project";
+          description = "The name of the project. It is the prefix of the host paths of the sandbox, such as `~/.config/<name>`, so two projects with different names share no token and no state.";
         };
 
         facts = {
@@ -236,7 +236,7 @@ in
           promptExtra = nullOr types.path "A file appended to the base prompt of each agent.";
           sharedCaches = nullOr (types.listOf types.str) "Home-relative paths every checkout shares.";
           limits = nullOr (types.attrsOf types.ints.positive) "`tmpfsSizeMiB` and `shmSizeMiB`.";
-          defaultUser = nullOr types.str "The user the onboarding offers.";
+          user = nullOr types.str "The unprivileged user the sandbox runs as, in place of the caller.";
         };
 
         files = mkOption {

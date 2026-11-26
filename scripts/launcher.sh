@@ -1,7 +1,7 @@
 # The launcher of one agent, run by the operator. It makes the host
 # ready through the onboarding, or only checks that it is ready, and
-# hands over to the session program, as the sandbox user when the
-# overlay names one.
+# hands over to the session program, as the sandbox user when the flake
+# names one.
 #
 # lib/default.nix prepends the values this reads, one shell variable
 # each, then common.sh and flags.sh.
@@ -23,15 +23,10 @@ if [ "$runOnboarding" -eq 1 ]; then
   else
     "$onboarding"
   fi
-elif [ ! -e "$HOME/$overlayFile" ]; then
-  die "The sandbox is not set up on this host: ~/$overlayFile is missing. $notReady"
+elif [ ! -d "$HOME/$configDir" ]; then
+  die "The sandbox is not set up on this host: ~/$configDir is missing. $notReady"
 fi
 
-overlay=$(python3 "$overlayReader" "$HOME/$overlayFile" "$tmpMaxMb" "$shmMaxMb")
-sandboxUser=
-while IFS='=' read -r key value; do
-  [ "$key" = user ] && sandboxUser=$value
-done <<< "$overlay"
 # The test is on the uid and not the name, because a second passwd entry
 # sharing the uid answers to a name `id -un` never prints.
 if [ -z "$sandboxUser" ] || [ "$(id -u)" = "$(id -u "$sandboxUser" 2> /dev/null || true)" ]; then

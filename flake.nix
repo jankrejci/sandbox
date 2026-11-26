@@ -124,7 +124,7 @@
           promptExtra = pkgs.writeText "prompt-extra.txt" "This project has no extra rules.\n";
           sharedCaches = [ ".cache/example/" ];
           limits.tmpfsSizeMiB = 1024;
-          defaultUser = "agent";
+          user = "agent";
           claude = {
             skills = pkgs.emptyDirectory;
             rules = pkgs.emptyDirectory;
@@ -159,6 +159,8 @@
         in
         {
           agent = {
+            name = "agent-sandbox";
+            sandbox.user = "agent";
             facts = {
               reviewBase = "origin/main";
               titlePrefixes = [

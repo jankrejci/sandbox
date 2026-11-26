@@ -45,48 +45,13 @@ write_secret() {
   mv "$next" "$1"
 }
 
-# Prints the user the overlay names, or nothing.
-overlay_user() {
-  python3 "$overlayReader" "$HOME/$overlayFile" "$tmpMaxMb" "$shmMaxMb" | sed -n 's/^user=//p'
-}
-
-# Writes the user into the overlay. The commented template line is
-# replaced where it stands. An overlay without it gets the key at the
-# top, because a top-level key must come before the first table.
-set_overlay_user() {
-  local file="$HOME/$overlayFile"
-  local next="$file.$$"
-  if grep -q '^# user = ' "$file"; then
-    (umask 027 && sed "s/^# user = .*/user = \"$1\"/" "$file" > "$next")
-  else
-    (umask 027 && {
-      printf 'user = "%s"\n' "$1"
-      cat "$file"
-    } > "$next")
-  fi
-  mv "$next" "$file"
-}
-
-# Finds the user the sandbox runs as, and asks for one when the overlay
-# names none.
-# Sets: sandboxUser.
-choose_user() {
-  local answer
-  sandboxUser=$(overlay_user)
-  if [ -n "$sandboxUser" ]; then
-    log ok "the overlay runs the sandbox as $sandboxUser"
+# Reports the user the sandbox runs as, which the flake names.
+report_user() {
+  if [ -z "$sandboxUser" ]; then
+    log todo "the sandbox runs as $(id -un). Set the user of the sandbox in the flake to run it as an unprivileged user."
     return 0
   fi
-  if ! answer=$(ask "Type the user to run the sandbox as [$defaultUser]: "); then
-    log todo "the sandbox runs as $(id -un). Set user in ~/$overlayFile to run it as an unprivileged user."
-    return 0
-  fi
-  answer=${answer:-$defaultUser}
-  [[ "$answer" =~ ^[a-z_][a-z0-9_-]*$ ]] \
-    || die "$answer is not a user name. Start the launcher again and type a user name."
-  set_overlay_user "$answer"
-  sandboxUser=$answer
-  log made "the overlay runs the sandbox as $sandboxUser"
+  log ok "the flake runs the sandbox as $sandboxUser"
 }
 
 # Makes sure that the operator can start the sandbox as its user: the
@@ -272,7 +237,7 @@ fi
 case "${1:-}" in
   setup)
     printf '=== %s: setup on the host ===\n' "$name"
-    choose_user
+    report_user
     check_user
     ensure_credentials "$configDir" all
     ensure_ssh_key

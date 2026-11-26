@@ -1,5 +1,5 @@
 # The access the sandbox user gets to the operator's home. It runs as
-# the operator on every start, when the overlay names another user.
+# the operator in the onboarding, when the flake names another user.
 #
 # The secrets and the state stay in the operator's home, owned by the
 # operator, and the sandbox user reaches them through its group. A chmod
